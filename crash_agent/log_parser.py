@@ -22,11 +22,11 @@ _LOW_LEVEL_FATAL = re.compile(r"LowLevelFatalError\s*\[File:\s*(.+?)\]\s*\[Line:
 _FATAL = re.compile(r"Fatal error:?\s*(.*)")
 _FRAME = re.compile(
     r"\[Callstack\]\s+(?:0x[0-9a-fA-F]+\s+)?(?P<module>[\w.\-]+)!(?P<func>.+?)"
-    r"(?:\s+\[(?P<file>[^\]]+?):(?P<line>\d+)\])?\s*$"
+    r"(?:\s+\[(?:(?P<file>[^\]]+?):(?P<line>\d+))?\])?\s*$"
 )
 _XML_FRAME = re.compile(
     r"^(?:\[Callstack\]\s+)?(?:0x[0-9a-fA-F]+\s+)?(?P<module>[\w.\-]+)!(?P<func>.+?)"
-    r"(?:\s+\[(?P<file>[^\]]+?):(?P<line>\d+)\])?\s*$"
+    r"(?:\s+\[(?:(?P<file>[^\]]+?):(?P<line>\d+))?\])?\s*$"
 )
 _XML_BARE_MODULE = re.compile(r"^(?P<module>[\w.\-]+)\s*$")
 _ENGINE_MODULE = re.compile(r"^(UnrealEditor|UE4Editor|UnrealGame)[-_](Core|CoreUObject|Engine|Slate\w*|"
@@ -36,6 +36,7 @@ _OS_MODULE = re.compile(r"^(kernel32|ntdll|KERNELBASE|ucrtbase|VCRUNTIME\d*)(\.d
 _WIN_USER_PATH = re.compile(r"(?i)([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\s\"'\]\)]+")
 _POSIX_USER_PATH = re.compile(r"(?i)(/(?:Users|home)/)[^/\s\"'\]\)]+")
 _XML_FORBIDDEN = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)\b", re.I)
+_UNSYMBOLICATED_FUNC = re.compile(r"^(?:UnknownFunction|0x[0-9a-fA-F]+|\?+)$", re.I)
 
 
 def mask_user_paths(text: str) -> str:
@@ -51,6 +52,12 @@ def _norm_path(p: str | None) -> str | None:
     if not p:
         return None
     p = mask_user_paths(p).replace("\\", "/")
+    eng_idx = p.find("/Engine/")
+    if eng_idx >= 0:
+        return p[eng_idx + 1:]
+    plug_idx = p.find("/Plugins/")
+    if plug_idx >= 0 and "/Source/" in p[plug_idx:]:
+        return p[plug_idx + 1:]
     idx = p.find("/Source/")
     return p[idx + 1:] if idx >= 0 else p
 
@@ -58,9 +65,30 @@ def _norm_path(p: str | None) -> str | None:
 def _is_engine(module: str, file: str | None) -> bool:
     if _OS_MODULE.match(module) or _ENGINE_MODULE.match(module):
         return True
-    if file and ("/Engine/Source/" in file.replace("\\", "/") or file.startswith("Engine/")):
-        return True
+    if file:
+        norm = file.replace("\\", "/")
+        if "/Engine/Source/" in norm or "/Engine/Plugins/" in norm or norm.startswith("Engine/"):
+            return True
     return False
+
+
+def _has_symbol(frame: dict[str, Any]) -> bool:
+    if frame.get("file"):
+        return True
+    func = (frame.get("function") or "").strip()
+    return bool(func) and not _UNSYMBOLICATED_FUNC.match(func)
+
+
+def _is_unsymbolicated(frames: list[dict[str, Any]], assertion: dict[str, Any] | None) -> bool:
+    """PDB 심볼이 전혀 풀리지 않아 코드 추적이 불가능한 Shipping 로그 여부를 판정한다."""
+    if not frames:
+        return False
+    if assertion and assertion.get("file"):
+        return False
+    game_frames = [f for f in frames if not f["is_engine"]]
+    if game_frames:
+        return not any(_has_symbol(f) for f in game_frames)
+    return not any(_has_symbol(f) for f in frames)
 
 
 def _extract_exception(text: str) -> tuple[str, str | None, str, dict[str, Any] | None]:
@@ -174,6 +202,7 @@ def _parse_crash_context_xml(xml_text: str) -> dict[str, Any] | None:
         "assertion": assertion,
         "frames": frames,
         "first_game_frame": next((f["index"] for f in frames if not f["is_engine"]), None),
+        "unsymbolicated": _is_unsymbolicated(frames, assertion),
         "context": context,
     }
 
@@ -208,4 +237,5 @@ def parse_crash_log(log_text: str) -> dict[str, Any]:
         "assertion": assertion,
         "frames": frames,
         "first_game_frame": next((f["index"] for f in frames if not f["is_engine"]), None),
+        "unsymbolicated": _is_unsymbolicated(frames, assertion),
     }

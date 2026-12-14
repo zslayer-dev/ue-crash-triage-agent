@@ -88,9 +88,17 @@ def _start(run_id: str, r: dict, provider: llm.Provider, emit: EventFn) -> None:
                 output=parsed, ms=ms)
     db.add_metrics(run_id, ms=ms)
     if not parsed["frames"]:
-        db.update_run(run_id, status="failed", parsed_json=json.dumps(parsed),
+        db.update_run(run_id, status="failed", parsed_json=json.dumps(parsed, ensure_ascii=False),
                       stop_reason="콜스택을 찾지 못했어요. 크래시 부분([Callstack] 줄) 또는 CrashContext.runtime-xml을 넣어 주세요.")
         emit("❌ 콜스택이 없는 로그예요.")
+        return
+    if parsed.get("unsymbolicated"):
+        db.update_run(
+            run_id, status="failed", parsed_json=json.dumps(parsed, ensure_ascii=False),
+            stop_reason="콜스택 심볼(함수명·파일:라인)이 해석되지 않은 로그예요(UnknownFunction). "
+                        "PDB 심볼 서버나 MinidumpDiagnostics로 심볼을 해석한 뒤 넣어 주세요.",
+        )
+        emit("❌ 심볼 미해석 로그예요 (PDB 심볼 해석 필요).")
         return
     db.save_messages(run_id, provider.start(prompts.initial_user_message(parsed, r["note"] or "")))
     db.update_run(run_id, status="investigating", parsed_json=json.dumps(parsed, ensure_ascii=False))
@@ -236,7 +244,7 @@ def _handle_tool_calls(run_id: str, cfg: AppConfig, provider: llm.Provider, hist
             if prior >= 1:
                 out, is_err = {"error": "이미 같은 입력으로 호출했어요. 이전 결과를 참고하고 다른 방법을 쓰세요."}, True
             else:
-                out, is_err = tools.execute(run_id, name, args)
+                out, is_err = tools.execute(run_id, name, args, repo_dir=cfg.resolved_repo_dir())
             counts[key] = prior + 1
             ms = (time.perf_counter() - t0) * 1000
             db.add_step(run_id, "investigator", "tool", tool_name=name, reason=reason,
@@ -319,11 +327,12 @@ def evidence_problems(run_id: str, report: dict) -> list[str]:
     return problems
 
 
-def _excerpt(report: dict, radius: int = 6) -> str:
+def _excerpt(report: dict, repo_dir: Path | None = None, radius: int = 6) -> str:
+    base = (repo_dir or DEMO_REPO_DIR).resolve()
     parts = []
     for ev in report.get("evidence", [])[:6]:
-        p = (DEMO_REPO_DIR / ev["path"]).resolve()
-        if DEMO_REPO_DIR not in p.parents or not p.exists():
+        p = (base / ev["path"]).resolve()
+        if base not in p.parents or not p.exists():
             continue
         lines = Path(p).read_text(encoding="utf-8", errors="replace").splitlines()
         s, e = max(1, ev["line"] - radius), min(len(lines), ev["line"] + radius)
@@ -346,7 +355,7 @@ def _review(run_id: str, cfg: AppConfig, provider: llm.Provider, emit: EventFn) 
             run_id, "reviewer", "리포트 검토", cfg.reviewer_model, prompts.REVIEWER_SYSTEM,
             f"## 크래시 파싱 결과\n```json\n{r['parsed_json']}\n```\n\n"
             f"## 리포트\n```json\n{json.dumps(report, ensure_ascii=False, indent=2)}\n```\n\n"
-            f"## 근거 코드 발췌\n{_excerpt(report)}",
+            f"## 근거 코드 발췌\n{_excerpt(report, cfg.resolved_repo_dir())}",
             REVIEW_SCHEMA)
         if data is None or data.get("verdict") not in ("pass", "fail"):
             # 검토 자체가 실패하면 사람에게 넘긴다 (승인 화면에 경고)
@@ -376,6 +385,59 @@ def _review(run_id: str, cfg: AppConfig, provider: llm.Provider, emit: EventFn) 
         db.update_run(run_id, status="awaiting_approval")
 
 
+def _handoff_summary(run_id: str) -> str:
+    """다른 모델/제공자로 전환해 이어서 실행할 때 넘길 이전 조사 요약."""
+    ranges = db.list_read_ranges(run_id)
+    steps = db.list_steps(run_id)
+    lines = ["## 이전 조사 요약 (모델 전환 핸드오프)"]
+    if ranges:
+        unique_ranges = sorted(set(ranges))
+        lines.append("이미 읽은 코드 구간:")
+        for p, s, e in unique_ranges[:20]:
+            lines.append(f"- `{p}:{s}-{e}`")
+    recent_tools = [
+        s for s in steps
+        if s["agent"] == "investigator" and s["type"] == "tool" and s["tool_name"] != "submit_report"
+    ][-8:]
+    if recent_tools:
+        lines.append("\n이전 도구 호출 기록:")
+        for s in recent_tools:
+            status = f"오류: {s['error']}" if s["error"] else "성공"
+            lines.append(f"- `{s['tool_name']}` ({s['reason'] or '-'}) → {status}")
+    lines.append("\n필요한 파일만 read_source로 확인한 뒤 submit_report로 리포트를 제출하세요.")
+    return "\n".join(lines)
+
+
+def handoff_run(run_id: str, new_cfg: AppConfig, on_event: EventFn | None = None) -> str:
+    """중단된 실행을 다른 모델/제공자로 요약 핸드오프해 이어서 실행한다."""
+    emit = on_event or (lambda _m: None)
+    r = db.get_run(run_id)
+    if r is None:
+        raise ValueError(f"run {run_id} not found")
+    old_cfg = config_from_json(r["config_json"])
+    if not new_cfg.repo_dir and old_cfg.repo_dir:
+        new_cfg = AppConfig(**{**asdict(new_cfg), "limits": new_cfg.limits, "repo_dir": old_cfg.repo_dir})
+
+    parsed = json.loads(r["parsed_json"]) if r.get("parsed_json") else parse_crash_log(r["crash_log"])
+    provider = llm.provider_for(new_cfg.investigator_model)
+    handoff_prompt = prompts.initial_user_message(parsed, r["note"] or "") + "\n\n" + _handoff_summary(run_id)
+    db.save_messages(run_id, provider.start(handoff_prompt))
+    db.update_run(
+        run_id,
+        status="investigating",
+        stop_reason=None,
+        config_label=new_cfg.label(),
+        config_json=config_json(new_cfg),
+    )
+    db.add_step(
+        run_id, "system", "handoff",
+        reason=f"모델 전환 핸드오프: {old_cfg.investigator_model} → {new_cfg.investigator_model}",
+        input_={"from": old_cfg.investigator_model, "to": new_cfg.investigator_model},
+    )
+    emit(f"🔀 모델 핸드오프: {old_cfg.investigator_model} → {new_cfg.investigator_model}")
+    return run(run_id, new_cfg, on_event=on_event)
+
+
 def config_json(cfg: AppConfig) -> str:
     return json.dumps(asdict(cfg))
 
@@ -385,4 +447,5 @@ def config_from_json(s: str | None) -> AppConfig:
         return AppConfig()
     d = json.loads(s)
     d["limits"] = Limits(**d.get("limits", {}))
-    return AppConfig(**d)
+    valid = {f for f in AppConfig.__dataclass_fields__}
+    return AppConfig(**{k: v for k, v in d.items() if k in valid})

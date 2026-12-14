@@ -26,10 +26,10 @@ except Exception:  # 로컬에 secrets.toml이 없으면 .env 사용
 
 from crash_agent import agent, db, github_client  # noqa: E402
 from crash_agent.config import (  # noqa: E402
-    ADMIN_PASSWORD, DAILY_RUN_LIMIT, DEMO_REPO_DIR, MAX_LOG_BYTES, MODEL_CHOICES, ROOT, SAMPLES_DIR,
-    AppConfig, Limits,
+    ADMIN_PASSWORD, APP_MODE, DAILY_RUN_LIMIT, DEMO_REPO_DIR, GEMINI_FREE_TIER, MAX_LOG_BYTES,
+    MODEL_CHOICES, PROJECT_DIRS, ROOT, SAMPLES_DIR, AppConfig, Limits,
 )
-from crash_agent.report_format import issue_body, issue_labels, issue_title  # noqa: E402
+from crash_agent.report_format import issue_body, issue_labels, issue_title, slack_message  # noqa: E402
 from crash_agent.tools import CATEGORIES  # noqa: E402
 
 st.set_page_config(page_title="UE Crash Triage Agent", page_icon="💥", layout="wide")
@@ -41,7 +41,13 @@ STATUS_BADGE = {
 }
 
 
+def is_internal() -> bool:
+    return APP_MODE == "internal"
+
+
 def is_admin() -> bool:
+    if is_internal():
+        return True
     pw = st.session_state.get("admin_pw", "")
     return bool(ADMIN_PASSWORD) and hmac.compare_digest(pw, ADMIN_PASSWORD)
 
@@ -57,9 +63,14 @@ with st.sidebar:
     page = st.radio("화면", ["새 분석", "실행 상세", "실행 기록", "평가 결과"],
                     key="page", label_visibility="collapsed")
     st.divider()
-    st.text_input("관리자 비밀번호 (실제 이슈 등록용)", type="password", key="admin_pw")
-    st.caption("관리자 모드: " + ("켜짐 — 승인 시 실제 이슈 등록" if is_admin() else "꺼짐 — 드라이런"))
-    st.caption(f"오늘 실행 {db.runs_today()} / {DAILY_RUN_LIMIT}")
+    if is_internal():
+        st.caption("모드: **사내/개인** (실제 등록·무제한 실행)")
+        if GEMINI_FREE_TIER:
+            st.caption("⚠️ `GEMINI_FREE_TIER=true` — 비공개 코드는 유료 키/Claude 권장")
+    else:
+        st.text_input("관리자 비밀번호 (실제 이슈 등록용)", type="password", key="admin_pw")
+        st.caption("관리자 모드: " + ("켜짐 — 승인 시 실제 이슈 등록" if is_admin() else "꺼짐 — 드라이런"))
+        st.caption(f"오늘 실행 {db.runs_today()} / {DAILY_RUN_LIMIT}")
 
 
 @st.cache_resource
@@ -68,14 +79,16 @@ def run_lock() -> threading.Lock:
     return threading.Lock()
 
 
-def run_with_status(run_id: str, cfg: AppConfig) -> None:
+def run_with_status(run_id: str, cfg: AppConfig, *, handoff: bool = False) -> None:
     lock = run_lock()
     if not lock.acquire(blocking=False):
-        st.warning("다른 방문자의 실행이 진행 중이에요. 잠시 후 '실행 상세'에서 '이어서 실행'을 눌러 주세요.")
+        st.warning("다른 실행이 진행 중이에요. 잠시 후 '실행 상세'에서 '이어서 실행'을 눌러 주세요.")
         return
     try:
-        with st.status("에이전트 실행 중…", expanded=True) as status:
-            final = agent.run(run_id, cfg, on_event=st.write)
+        label = "모델 전환 후 이어서 실행 중…" if handoff else "에이전트 실행 중…"
+        with st.status(label, expanded=True) as status:
+            fn = agent.handoff_run if handoff else agent.run
+            final = fn(run_id, cfg, on_event=st.write)
             status.update(label=f"결과: {STATUS_BADGE.get(final, final)}",
                           state="error" if final in ("failed", "stopped") else "complete")
     finally:
@@ -87,7 +100,12 @@ def run_with_status(run_id: str, cfg: AppConfig) -> None:
 # ---------------------------------------------------------------------------
 def page_new() -> None:
     st.header("새 크래시 분석")
-    st.caption(f"분석 대상 저장소: `{DEMO_REPO_DIR.name}` (직접 작성한 데모 UE 프로젝트)")
+    if len(PROJECT_DIRS) > 1:
+        proj_name = st.selectbox("분석 대상 UE 프로젝트", list(PROJECT_DIRS))
+        selected_repo = PROJECT_DIRS[proj_name]
+    else:
+        proj_name, selected_repo = next(iter(PROJECT_DIRS.items()))
+    st.caption(f"분석 대상 저장소: `{proj_name}` (`{selected_repo}`)")
 
     samples = {p.name: p for p in sorted(SAMPLES_DIR.glob("*.log"))}
     choice = st.selectbox("샘플 크래시", ["(직접 붙여넣기)"] + list(samples))
@@ -110,11 +128,17 @@ def page_new() -> None:
 
     with st.expander("실행 설정"):
         model = st.selectbox("조사 모델", MODEL_CHOICES,
-                             help="gemini-*는 Gemini 무료 등급(문서 검색 없음), claude-*는 Claude API(유료, UE 문서 검색 포함)")
+                             help="gemini-*는 Gemini API(무료 등급은 문서 검색 없음), claude-*는 Claude API(UE 문서 검색 포함)")
         effort = st.selectbox("effort", ["low", "medium", "high"], index=1)
         desc = st.radio("도구 description", ["v2", "v1"], horizontal=True)
         use_reviewer = st.checkbox("검토 에이전트 사용", value=True)
         max_calls = st.slider("최대 도구 호출", 4, 20, 15)
+
+    if is_internal() and model.startswith("gemini-") and GEMINI_FREE_TIER:
+        st.warning(
+            "현재 `GEMINI_FREE_TIER=true`(무료 등급)로 설정돼 있어요. "
+            "사내/비공개 소스코드를 분석할 때는 유료 API(`GEMINI_FREE_TIER=false`)나 Claude 모델을 사용하세요."
+        )
 
     if st.button("분석 시작", type="primary", disabled=not log_text.strip()):
         if len(log_text.encode("utf-8")) > MAX_LOG_BYTES:
@@ -123,8 +147,11 @@ def page_new() -> None:
         if db.runs_today() >= DAILY_RUN_LIMIT and not is_admin():
             st.error("오늘 실행 한도에 도달했어요. 내일 다시 시도해 주세요.")
             return
-        cfg = AppConfig(investigator_model=model, effort=effort, tool_description_version=desc,
-                        use_reviewer=use_reviewer, limits=Limits(max_tool_calls=max_calls))
+        cfg = AppConfig(
+            investigator_model=model, effort=effort, tool_description_version=desc,
+            use_reviewer=use_reviewer, limits=Limits(max_tool_calls=max_calls),
+            repo_dir="" if selected_repo == DEMO_REPO_DIR else str(selected_repo),
+        )
         run_id = db.create_run(log_text, note, cfg.label(), agent.config_json(cfg))
         st.session_state["run_id"] = run_id
         run_with_status(run_id, cfg)
@@ -135,9 +162,10 @@ def page_new() -> None:
 # ---------------------------------------------------------------------------
 # 실행 상세
 # ---------------------------------------------------------------------------
-def show_code(path: str, line: int, radius: int = 8) -> None:
-    p = (DEMO_REPO_DIR / path).resolve()
-    if DEMO_REPO_DIR not in p.parents or not p.exists():
+def show_code(path: str, line: int, repo_dir: Path | None = None, radius: int = 8) -> None:
+    base = (repo_dir or DEMO_REPO_DIR).resolve()
+    p = (base / path).resolve()
+    if base not in p.parents or not p.exists():
         st.warning(f"파일을 찾을 수 없어요: {path}")
         return
     lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -163,12 +191,17 @@ def approval_panel(run: dict, rep: dict) -> None:
         report["summary"] = st.text_input("요약", report["summary"])
         report["root_cause"] = st.text_area("원인", report["root_cause"], height=150)
         report["suggested_fix"] = st.text_area("수정 제안", report["suggested_fix"], height=120)
-        c1, c2 = st.columns(2)
-        approve = c1.form_submit_button("승인", type="primary")
-        reject = c2.form_submit_button("거절")
+        c1, c2, c3 = st.columns(3)
+        approve = c1.form_submit_button("승인 및 GitHub 이슈 등록", type="primary")
+        save_only = c2.form_submit_button("리포트만 확정 (이슈 미등록)") if is_admin() else False
+        reject = c3.form_submit_button("거절")
 
     if reject:
         db.update_run(run["id"], status="rejected")
+        st.rerun()
+    if save_only:
+        db.save_human_edit(rep["id"], report)
+        db.update_run(run["id"], status="done")
         st.rerun()
     if approve:
         title, body, labels = issue_title(report), issue_body(report, run), issue_labels(report)
@@ -177,7 +210,7 @@ def approval_panel(run: dict, rep: dict) -> None:
             st.markdown(f"**{title}**  \n라벨: {', '.join(labels)}")
             st.markdown(body)
             return
-        db.update_report(rep["id"], body_json=json.dumps(report, ensure_ascii=False))
+        db.save_human_edit(rep["id"], report)
         db.update_run(run["id"], status="filing")
         try:
             url = github_client.create_issue(title, body, labels)
@@ -231,6 +264,21 @@ def page_detail() -> None:
             db.update_run(run_id, config_json=agent.config_json(cfg))
             run_with_status(run_id, cfg)
             st.rerun()
+        if run["status"] == "stopped":
+            with st.expander("🔀 다른 모델로 요약 핸드오프 재개"):
+                other_models = [m for m in MODEL_CHOICES if m != cfg.investigator_model] or MODEL_CHOICES
+                target_model = st.selectbox("전환할 모델", other_models, key=f"handoff_model_{run_id}")
+                if st.button("이 모델로 이어서 실행", key=f"handoff_btn_{run_id}"):
+                    new_cfg = AppConfig(
+                        investigator_model=target_model,
+                        effort=cfg.effort,
+                        tool_description_version=cfg.tool_description_version,
+                        use_reviewer=cfg.use_reviewer,
+                        limits=cfg.limits,
+                        repo_dir=cfg.repo_dir,
+                    )
+                    run_with_status(run_id, new_cfg, handoff=True)
+                    st.rerun()
 
     tab_report, tab_trace, tab_log = st.tabs(["리포트", "Trace", "원본 로그"])
 
@@ -241,16 +289,30 @@ def page_detail() -> None:
         else:
             r = rep["body"]
             st.markdown(f"### [{r['category']}] {r['summary']}")
-            st.markdown(f"신뢰도 **{r['confidence']:.2f}** · 검토 **{rep['review_verdict'] or '-'}**")
+            edit_badge = " · ✏️ 사람 수정됨" if rep.get("human_edited") else ""
+            st.markdown(f"신뢰도 **{r['confidence']:.2f}** · 검토 **{rep['review_verdict'] or '-'}**{edit_badge}")
             if rep["issue_url"]:
                 st.success(f"등록된 이슈: {rep['issue_url']}")
+            if rep.get("human_edited") and rep.get("original_body"):
+                with st.expander("AI 원본 초안 보기 (수정 전)"):
+                    orig = rep["original_body"]
+                    st.markdown(f"**분류:** `{orig['category']}`  \n**요약:** {orig['summary']}")
+                    st.markdown("**원인:**\n" + orig["root_cause"])
+                    st.markdown("**수정 제안:**\n" + orig["suggested_fix"])
             st.markdown("#### 원인\n" + r["root_cause"])
             st.markdown("#### 수정 제안\n" + r["suggested_fix"])
             st.markdown("#### 재현 힌트\n" + r["repro_hint"])
             st.markdown("#### 근거 코드")
+            repo_dir = cfg.resolved_repo_dir()
             for ev in r["evidence"]:
                 st.markdown(f"`{ev['path']}:{ev['line']}` — {ev['reason']}")
-                show_code(ev["path"], ev["line"])
+                show_code(ev["path"], ev["line"], repo_dir=repo_dir)
+            with st.expander("📋 공유용 복사 (GitHub / Jira Markdown · Slack)"):
+                t_md, t_slack = st.tabs(["Markdown (GitHub / Jira / Notion)", "Slack / 메신저"])
+                with t_md:
+                    st.code(f"# {issue_title(r)}\n\n{issue_body(r, run)}", language="markdown")
+                with t_slack:
+                    st.code(slack_message(r, run, rep.get("issue_url")), language="text")
             if run["status"] == "awaiting_approval":
                 approval_panel(run, rep)
 
@@ -293,12 +355,18 @@ def page_history() -> None:
     if not runs:
         st.info("아직 실행이 없어요.")
         return
+    done_with_rep = [r for r in runs if r["status"] == "done" and r["latest_report"]]
+    if done_with_rep:
+        edited = sum(1 for r in done_with_rep if r.get("latest_human_edited"))
+        st.caption(f"확정 리포트 {len(done_with_rep)}건 중 사람 수정 {edited}건 (Edit Rate {100 * edited / len(done_with_rep):.0f}%)")
     rows = []
     for r in runs:
         rep = r["latest_report"]
         rows.append({
             "id": r["id"], "상태": STATUS_BADGE.get(r["status"], r["status"]),
-            "분류": rep["category"] if rep else "-", "설정": r["config_label"],
+            "분류": rep["category"] if rep else "-",
+            "사람 수정": "✏️" if r.get("latest_human_edited") else "-",
+            "설정": r["config_label"],
             "시나리오": r["scenario_id"] or "-", "비용($)": round(r["total_cost"], 4),
             "시간(초)": round(r["total_ms"] / 1000, 1), "도구 호출": r["tool_calls"],
         })

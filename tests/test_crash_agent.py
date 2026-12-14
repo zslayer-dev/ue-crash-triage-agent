@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from crash_agent import agent, db, llm, log_parser, prompts, tools
+from crash_agent import agent, config, db, llm, log_parser, prompts, report_format, tools
 from crash_agent.config import SAMPLES_DIR, AppConfig, Limits
 from eval import run_eval
 
@@ -161,6 +162,33 @@ kernel32</CallStack>
         parsed_xxe = log_parser.parse_crash_log(xxe_xml)
         self.assertEqual(parsed_xxe["frames"], [])
 
+    def test_plugins_path_and_unsymbolicated_shipping_detection(self):
+        plugin_log = (
+            "Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000018\n"
+            "[Callstack] 0x01 UnrealEditor-Core.dll!FEngine::Tick() [D:\\UE\\Engine\\Plugins\\Online\\Source\\Online.cpp:10]\n"
+            "[Callstack] 0x02 UnrealEditor-Combat.dll!UComboManager::Step() [D:\\MyGame\\Plugins\\Combat\\Source\\Combat\\Private\\ComboManager.cpp:42]\n"
+        )
+        parsed = log_parser.parse_crash_log(plugin_log)
+        self.assertTrue(parsed["frames"][0]["is_engine"])
+        self.assertFalse(parsed["frames"][1]["is_engine"])
+        self.assertEqual(parsed["frames"][1]["file"], "Plugins/Combat/Source/Combat/Private/ComboManager.cpp")
+        self.assertEqual(parsed["first_game_frame"], 1)
+        self.assertFalse(parsed["unsymbolicated"])
+
+        shipping_log = (
+            "Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000010\n"
+            "[Callstack] 0x00007ff611112222 MyGame-Win64-Shipping.exe!UnknownFunction []\n"
+            "[Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []\n"
+        )
+        parsed_ship = log_parser.parse_crash_log(shipping_log)
+        self.assertTrue(parsed_ship["unsymbolicated"])
+
+        shipping_check_log = (
+            "Assertion failed: Health > 0.f [File:D:\\MyGame\\Source\\MyGame\\Private\\Health.cpp] [Line: 15]\n"
+            "[Callstack] 0x00007ff611112222 MyGame-Win64-Shipping.exe!UnknownFunction []\n"
+        )
+        self.assertFalse(log_parser.parse_crash_log(shipping_check_log)["unsymbolicated"])
+
 
 class DbAndAgentTests(unittest.TestCase):
     def setUp(self):
@@ -288,6 +316,115 @@ class DbAndAgentTests(unittest.TestCase):
         self.assertIn("web_search", prompts.investigator_system(True))
         self.assertIn(prompts.CATEGORY_RULES, prompts.REVIEWER_SYSTEM)
         self.assertIn("소유하는 포인터 선언", prompts.INVESTIGATOR_SYSTEM)
+
+    def test_unsymbolicated_shipping_log_fails_without_calling_llm(self):
+        shipping_log = (
+            "Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000010\n"
+            "[Callstack] 0x00007ff611112222 MyGame-Win64-Shipping.exe!UnknownFunction []\n"
+        )
+        cfg = AppConfig()
+        run_id = db.create_run(shipping_log, "", cfg.label(), agent.config_json(cfg))
+        fake = _FakeProvider([])
+        with mock.patch("crash_agent.llm.provider_for", return_value=fake):
+            status = agent.run(run_id, cfg)
+        self.assertEqual(status, "failed")
+        self.assertIn("PDB 심볼", db.get_run(run_id)["stop_reason"])
+        self.assertEqual(fake.seen_systems, [])
+
+    def test_multi_project_plugins_source_and_case_insensitive_search(self):
+        parsed_dirs = config.parse_project_dirs(r"MyGame=D:\UE\MyGame;Other=C:\Temp\Other")
+        self.assertEqual(set(parsed_dirs), {"MyGame", "Other"})
+
+        proj = Path(self._tmp.name) / "MyUEGame"
+        plugin_cpp = proj / "Plugins" / "Combat" / "Source" / "Combat" / "Private" / "ComboManager.cpp"
+        plugin_cpp.parent.mkdir(parents=True, exist_ok=True)
+        plugin_cpp.write_text("void UComboManager::ExecuteCombo() {}\n", encoding="utf-8")
+
+        run_id = db.create_run("log", "", "base", "{}")
+        out, is_err = tools.execute(run_id, "read_source", {
+            "reason": "read plugin",
+            "path": "Plugins/Combat/Source/Combat/Private/ComboManager.cpp",
+            "start_line": 1, "end_line": 5,
+        }, repo_dir=proj)
+        self.assertFalse(is_err)
+        self.assertIn("ExecuteCombo", out["content"])
+
+        # 경로 순회 차단 확인
+        out_bad, is_err_bad = tools.execute(run_id, "read_source", {
+            "reason": "escape", "path": "Plugins/Combat/Source/../../../../evil.cpp",
+            "start_line": 1, "end_line": 5,
+        }, repo_dir=proj)
+        self.assertTrue(is_err_bad)
+
+        # 대소문자 무시 자동 폴백 검색 확인
+        out_s, is_err_s = tools.execute(run_id, "search_code", {
+            "reason": "find combo", "query": "executecombo", "file_glob": "*.cpp",
+        }, repo_dir=proj)
+        self.assertFalse(is_err_s)
+        self.assertTrue(out_s.get("case_insensitive"))
+        self.assertEqual(out_s["matches"][0]["path"], "Plugins/Combat/Source/Combat/Private/ComboManager.cpp")
+
+    def test_legacy_db_migration_and_human_override_tracking(self):
+        legacy_path = Path(self._tmp.name) / "legacy.sqlite3"
+        conn = sqlite3.connect(legacy_path)
+        conn.executescript("""
+            CREATE TABLE runs (id TEXT PRIMARY KEY, status TEXT NOT NULL, crash_log TEXT NOT NULL,
+                note TEXT, config_label TEXT, config_json TEXT, messages_json TEXT, parsed_json TEXT,
+                stop_reason TEXT, review_rounds INTEGER DEFAULT 0, report_retries INTEGER DEFAULT 0,
+                tool_calls INTEGER DEFAULT 0, total_tokens_in INTEGER DEFAULT 0, total_tokens_out INTEGER DEFAULT 0,
+                total_cost REAL DEFAULT 0, total_ms REAL DEFAULT 0, scenario_id TEXT, created_at REAL);
+            CREATE TABLE reports (id TEXT PRIMARY KEY, run_id TEXT, body_json TEXT,
+                review_verdict TEXT, review_notes TEXT, issue_url TEXT, created_at REAL);
+        """)
+        orig = {"category": "ASSERTION", "summary": "ai summary", "root_cause": "ai", "suggested_fix": "fix",
+                "evidence": [], "confidence": 0.8, "repro_hint": "h", "duplicate_of": 0}
+        conn.execute("INSERT INTO runs (id, status, crash_log, created_at) VALUES ('r1', 'done', 'log', 1.0)")
+        conn.execute("INSERT INTO reports (id, run_id, body_json, created_at) VALUES ('rep1', 'r1', ?, 1.0)",
+                     (json.dumps(orig),))
+        conn.commit()
+        conn.close()
+
+        db.DB_PATH = legacy_path
+        db._initialized_dbs.clear()
+        edited = {**orig, "category": "ARRAY_OOB"}
+        changed = db.save_human_edit("rep1", edited)
+        self.assertTrue(changed)
+        rep = db.latest_report("r1")
+        self.assertEqual(rep["body"]["category"], "ARRAY_OOB")
+        self.assertEqual(rep["original_body"]["category"], "ASSERTION")
+        self.assertEqual(rep["human_edited"], 1)
+        rows = db.list_runs_with_latest_report(10)
+        self.assertEqual(rows[0]["latest_human_edited"], 1)
+
+    def test_cross_provider_handoff_run_and_slack_format(self):
+        log_text = (SAMPLES_DIR / "01_quickslot_oob.log").read_text(encoding="utf-8")
+        old_cfg = AppConfig(investigator_model="gemini-3.5-flash-lite")
+        run_id = db.create_run(log_text, "4번 키", old_cfg.label(), agent.config_json(old_cfg))
+        db.update_run(run_id, status="stopped", stop_reason="일일 한도",
+                      parsed_json=json.dumps(log_parser.parse_crash_log(log_text), ensure_ascii=False))
+        db.add_read_range(run_id, "Source/CrashDemo/Private/CrashDemoCharacter.cpp", 45, 54)
+        db.add_step(run_id, "investigator", "tool", tool_name="read_source", reason="호출자 확인")
+
+        valid_report = {
+            "category": "ARRAY_OOB", "summary": "퀵슬롯 인덱스 초과", "root_cause": "1-based",
+            "evidence": [{"path": "Source/CrashDemo/Private/CrashDemoCharacter.cpp", "line": 52, "reason": "호출"}],
+            "confidence": 0.9, "suggested_fix": "SlotNumber - 1", "repro_hint": "4번 키", "duplicate_of": 0,
+        }
+        new_cfg = AppConfig(investigator_model="claude-haiku-5-5")
+        fake = _FakeProvider([
+            llm.Turn("tool_use", "", [llm.ToolCall("t1", "submit_report", valid_report)], None, "claude-haiku-5-5"),
+        ])
+        with mock.patch("crash_agent.llm.provider_for", return_value=fake):
+            status = agent.handoff_run(run_id, new_cfg)
+
+        self.assertEqual(status, "awaiting_approval")
+        run = db.get_run(run_id)
+        self.assertIn("claude-haiku-5-5", run["config_label"])
+        self.assertTrue(any(s["type"] == "handoff" for s in db.list_steps(run_id)))
+
+        slack = report_format.slack_message(valid_report, run, issue_url="https://github.com/org/repo/issues/1")
+        self.assertIn("*[Crash][ARRAY_OOB]", slack)
+        self.assertIn("https://github.com/org/repo/issues/1", slack)
 
 
 class LlmAndEvalTests(unittest.TestCase):

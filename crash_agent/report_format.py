@@ -44,3 +44,21 @@ def issue_body(report: dict, run: dict) -> str:
 ---
 _UE Crash Triage Agent가 작성하고 사람이 승인한 이슈입니다. 실행 ID: `{run['id']}`, 비용 ${run['total_cost']:.3f}, 소요 {run['total_ms'] / 1000:.1f}초_
 """
+
+
+def slack_message(report: dict, run: dict, issue_url: str | None = None) -> str:
+    """Slack/Discord/사내 메신저 공유용 요약 텍스트."""
+    label = CATEGORY_LABELS.get(report["category"], "")
+    ev = "\n".join(f"• `{e['path']}:{e['line']}` — {e['reason']}" for e in report["evidence"])
+    parts = [
+        f"*[Crash][{report['category']}] {report['summary']}*",
+        f"• 분류: `{report['category']}` ({label}) | 신뢰도: `{report['confidence']:.2f}` | 실행 ID: `{run['id']}`",
+        f"• *원인*: {report['root_cause']}",
+        f"• *근거*:\n{ev}",
+        f"• *수정 제안*: {report['suggested_fix']}",
+    ]
+    if report.get("repro_hint"):
+        parts.append(f"• *재현 힌트*: {report['repro_hint']}")
+    if issue_url:
+        parts.append(f"• *이슈*: {issue_url}")
+    return "\n".join(parts)

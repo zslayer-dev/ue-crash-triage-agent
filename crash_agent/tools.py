@@ -35,14 +35,14 @@ DESCRIPTIONS = {
     },
     "v2": {
         "read_source": (
-            "데모 프로젝트의 소스 파일 일부를 줄 번호와 함께 읽는다 (읽기 전용, 한 번에 최대 200줄). "
+            "프로젝트의 소스 파일 일부를 줄 번호와 함께 읽는다 (읽기 전용, 한 번에 최대 200줄). "
             "콜스택의 원인 프레임 파일을 볼 때, 멤버 변수 선언(UPROPERTY 여부)을 확인하려고 헤더(.h)를 볼 때, "
-            "잘못된 값을 넘긴 호출자 코드를 볼 때 쓴다. path는 'Source/'로 시작하는 저장소 상대 경로다. "
-            "엔진 파일(Engine/...)은 읽을 수 없으니 게임 코드만 요청한다. "
+            "잘못된 값을 넘긴 호출자 코드를 볼 때 쓴다. path는 'Source/' 또는 'Plugins/<플러그인>/Source/'로 시작하는 "
+            "저장소 상대 경로다. 엔진 파일(Engine/...)은 읽을 수 없으니 게임·플러그인 코드만 요청한다. "
             "리포트의 evidence에는 이 도구로 실제로 읽은 줄만 인용할 수 있다."
         ),
         "search_code": (
-            "데모 프로젝트의 소스에서 심볼이나 문자열을 검색해 파일·줄·스니펫을 돌려준다 (최대 30건). "
+            "프로젝트의 Source/ 및 Plugins/*/Source/에서 심볼이나 문자열을 검색해 파일·줄·스니펫을 돌려준다 (최대 30건). "
             "포인터가 어디서 할당되거나 해제되는지, 함수가 어디서 호출되는지, 파일 경로를 모를 때 쓴다. "
             "예: query='InventoryItems', file_glob='*.cpp'. file_glob이 빈 문자열이면 모든 소스 파일."
         ),
@@ -150,20 +150,39 @@ class ToolError(Exception):
     pass
 
 
-def _safe_path(rel: str) -> Path:
+def _is_allowed_rel_path(rel: str) -> bool:
+    return rel.startswith("Source/") or (rel.startswith("Plugins/") and "/Source/" in rel)
+
+
+def _safe_path(rel: str, repo_dir: Path | None = None) -> Path:
+    base = (repo_dir or DEMO_REPO_DIR).resolve()
     rel = rel.replace("\\", "/").lstrip("/")
-    if not rel.startswith("Source/"):
-        raise ToolError("path는 'Source/'로 시작해야 해요. 엔진 파일은 읽을 수 없어요.")
-    p = (DEMO_REPO_DIR / rel).resolve()
-    if DEMO_REPO_DIR not in p.parents:
+    if not _is_allowed_rel_path(rel):
+        raise ToolError("path는 'Source/' 또는 'Plugins/<플러그인>/Source/'로 시작해야 해요. 엔진 파일은 읽을 수 없어요.")
+    p = (base / rel).resolve()
+    if base not in p.parents:
         raise ToolError("저장소 밖 경로는 읽을 수 없어요.")
     if p.suffix.lower() not in SOURCE_SUFFIXES:
         raise ToolError(f"허용되지 않는 파일 형식이에요: {p.suffix}")
     return p
 
 
-def read_source(run_id: str, path: str, start_line: int, end_line: int) -> dict:
-    p = _safe_path(path)
+def _source_roots(base: Path) -> list[Path]:
+    roots = []
+    main_src = base / "Source"
+    if main_src.is_dir():
+        roots.append(main_src)
+    plugins_dir = base / "Plugins"
+    if plugins_dir.is_dir():
+        for src in sorted(plugins_dir.rglob("Source")):
+            if src.is_dir() and base in src.resolve().parents:
+                roots.append(src)
+    return roots
+
+
+def read_source(run_id: str, path: str, start_line: int, end_line: int, repo_dir: Path | None = None) -> dict:
+    base = (repo_dir or DEMO_REPO_DIR).resolve()
+    p = _safe_path(path, base)
     if not p.exists():
         raise ToolError(
             f"파일이 없어요: {path}. 콜스택 경로가 저장소 구조와 다를 수 있어요. "
@@ -175,30 +194,45 @@ def read_source(run_id: str, path: str, start_line: int, end_line: int) -> dict:
     if start > len(lines):
         raise ToolError(f"파일은 {len(lines)}줄이에요. start_line을 줄이세요.")
     numbered = "\n".join(f"{i:>5}: {lines[i - 1]}" for i in range(start, end + 1))
-    rel = p.relative_to(DEMO_REPO_DIR).as_posix()
+    rel = p.relative_to(base).as_posix()
     db.add_read_range(run_id, rel, start, end)
     return {"path": rel, "start_line": start, "end_line": end, "total_lines": len(lines), "content": numbered}
 
 
-def search_code(query: str, file_glob: str) -> dict:
+def search_code(query: str, file_glob: str, repo_dir: Path | None = None) -> dict:
     if not query.strip():
         raise ToolError("query가 비어 있어요.")
-    src = DEMO_REPO_DIR / "Source"
-    matches = []
-    truncated = False
-    for f in sorted(src.rglob("*")):
-        if not f.is_file() or f.suffix.lower() not in SOURCE_SUFFIXES:
-            continue
-        if file_glob and not fnmatch.fnmatch(f.name, file_glob):
-            continue
-        for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            if query in line:
-                if len(matches) >= MAX_SEARCH_RESULTS:
-                    truncated = True
-                    break
-                matches.append({"path": f.relative_to(DEMO_REPO_DIR).as_posix(), "line": i,
-                                "snippet": line.strip()[:200]})
-    return {"matches": matches, "truncated": truncated}
+    base = (repo_dir or DEMO_REPO_DIR).resolve()
+    files = [
+        f for root in _source_roots(base) for f in sorted(root.rglob("*"))
+        if f.is_file() and f.suffix.lower() in SOURCE_SUFFIXES
+        and (not file_glob or fnmatch.fnmatch(f.name, file_glob))
+    ]
+
+    def _scan(ignore_case: bool) -> tuple[list[dict], bool]:
+        needle = query.lower() if ignore_case else query
+        found = []
+        trunc = False
+        for f in files:
+            rel = f.relative_to(base).as_posix()
+            for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                hay = line.lower() if ignore_case else line
+                if needle in hay:
+                    if len(found) >= MAX_SEARCH_RESULTS:
+                        trunc = True
+                        return found, trunc
+                    found.append({"path": rel, "line": i, "snippet": line.strip()[:200]})
+        return found, trunc
+
+    matches, truncated = _scan(ignore_case=False)
+    case_insensitive = False
+    if not matches:
+        matches, truncated = _scan(ignore_case=True)
+        case_insensitive = bool(matches)
+    out = {"matches": matches, "truncated": truncated}
+    if case_insensitive:
+        out["case_insensitive"] = True
+    return out
 
 
 def search_issues(query: str) -> dict:
@@ -254,13 +288,13 @@ def validate_report(report: dict) -> list[str]:
     return problems
 
 
-def execute(run_id: str, name: str, args: dict) -> tuple[dict, bool]:
+def execute(run_id: str, name: str, args: dict, repo_dir: Path | None = None) -> tuple[dict, bool]:
     args = {k: v for k, v in args.items() if k != "reason"}  # reason은 trace용
     try:
         if name == "read_source":
-            return read_source(run_id, **args), False
+            return read_source(run_id, **args, repo_dir=repo_dir), False
         if name == "search_code":
-            return search_code(**args), False
+            return search_code(**args, repo_dir=repo_dir), False
         if name == "search_issues":
             return search_issues(**args), False
         raise ToolError(f"알 수 없는 도구예요: {name}")

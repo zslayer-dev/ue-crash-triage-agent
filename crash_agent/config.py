@@ -70,23 +70,59 @@ class AppConfig:
     tool_description_version: str = "v2"  # 실험 E2: v1 | v2
     use_reviewer: bool = True  # 실험 E3
     limits: Limits = field(default_factory=Limits)
+    repo_dir: str = ""  # 비어 있으면 DEMO_REPO_DIR 사용 (다중 UE 프로젝트 지원)
 
     def __post_init__(self) -> None:
         if not self.reviewer_model:
             provider = "gemini" if self.investigator_model.startswith("gemini-") else "anthropic"
             self.reviewer_model = DEFAULT_REVIEWER[provider]
 
+    def resolved_repo_dir(self) -> Path:
+        return Path(self.repo_dir).resolve() if self.repo_dir else DEMO_REPO_DIR
+
     def label(self) -> str:
-        return (
+        base = (
             f"{self.investigator_model}|desc-{self.tool_description_version}"
             f"|review-{'on' if self.use_reviewer else 'off'}"
             f"|max{self.limits.max_tool_calls}"
         )
+        if self.repo_dir and Path(self.repo_dir).resolve() != DEMO_REPO_DIR:
+            return f"{base}|{Path(self.repo_dir).name}"
+        return base
 
 
+APP_MODE = os.getenv("APP_MODE", "demo").strip().lower()  # demo | internal
 DB_PATH = Path(os.getenv("DB_PATH", ROOT / "data" / "runs.sqlite3"))
 DEMO_REPO_DIR = Path(os.getenv("DEMO_REPO_DIR", ROOT / "demo_project")).resolve()
 SAMPLES_DIR = ROOT / "samples"
+
+
+def parse_project_dirs(raw: str | None = None) -> dict[str, Path]:
+    """PROJECT_DIRS 환경변수를 {이름: 경로} 딕셔너리로 파싱한다.
+
+    형식: "MyGame=D:\\UEProjects\\MyGame;CrashDemo=C:\\...\\demo_project" (세미콜론 구분)
+    비어 있으면 DEMO_REPO_DIR 1개를 반환한다.
+    """
+    spec = os.getenv("PROJECT_DIRS", "") if raw is None else raw
+    projects: dict[str, Path] = {}
+    for entry in spec.split(";"):
+        entry = entry.strip()
+        if not entry:
+            continue
+        if "=" in entry:
+            name, path_str = entry.split("=", 1)
+            name, path_str = name.strip(), path_str.strip()
+        else:
+            path_str = entry
+            name = Path(path_str).name or path_str
+        if path_str:
+            projects[name] = Path(path_str).expanduser().resolve()
+    if not projects:
+        projects[DEMO_REPO_DIR.name] = DEMO_REPO_DIR
+    return projects
+
+
+PROJECT_DIRS = parse_project_dirs()
 
 GITHUB_REPO = os.getenv("GITHUB_REPO", "")  # "owner/name", 데모 저장소 1개
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
