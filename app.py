@@ -158,13 +158,13 @@ def approval_panel(run: dict, rep: dict) -> None:
         db.update_run(run["id"], status="rejected")
         st.rerun()
     if approve:
-        db.update_report(rep["id"], body_json=json.dumps(report, ensure_ascii=False))
         title, body, labels = issue_title(report), issue_body(report, run), issue_labels(report)
         if not is_admin():
             st.success("드라이런: 실제로 등록하지 않았어요. 등록될 이슈는 아래와 같아요.")
             st.markdown(f"**{title}**  \n라벨: {', '.join(labels)}")
             st.markdown(body)
             return
+        db.update_report(rep["id"], body_json=json.dumps(report, ensure_ascii=False))
         db.update_run(run["id"], status="filing")
         try:
             url = github_client.create_issue(title, body, labels)
@@ -213,7 +213,8 @@ def page_detail() -> None:
             lim = cfg.limits
             cfg = replace(cfg, limits=replace(lim, max_tool_calls=lim.max_tool_calls * 2,
                                               max_cost_usd=lim.max_cost_usd * 2,
-                                              max_seconds=lim.max_seconds * 2))
+                                              max_seconds=lim.max_seconds * 2,
+                                              max_same_call_repeats=lim.max_same_call_repeats * 2))
             db.update_run(run_id, config_json=agent.config_json(cfg))
             run_with_status(run_id, cfg)
             st.rerun()
@@ -275,16 +276,16 @@ def page_detail() -> None:
 # ---------------------------------------------------------------------------
 def page_history() -> None:
     st.header("실행 기록")
-    runs = db.list_runs(200)
+    runs = db.list_runs_with_latest_report(200)
     if not runs:
         st.info("아직 실행이 없어요.")
         return
     rows = []
     for r in runs:
-        rep = db.latest_report(r["id"])
+        rep = r["latest_report"]
         rows.append({
             "id": r["id"], "상태": STATUS_BADGE.get(r["status"], r["status"]),
-            "분류": rep["body"]["category"] if rep else "-", "설정": r["config_label"],
+            "분류": rep["category"] if rep else "-", "설정": r["config_label"],
             "시나리오": r["scenario_id"] or "-", "비용($)": round(r["total_cost"], 4),
             "시간(초)": round(r["total_ms"] / 1000, 1), "도구 호출": r["tool_calls"],
         })

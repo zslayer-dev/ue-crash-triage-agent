@@ -12,22 +12,33 @@ from typing import Any
 
 _EXC = re.compile(r"Unhandled Exception:\s*(EXCEPTION_\w+)(?:\s+(?:reading|writing) address\s+(0x[0-9a-fA-F]+))?")
 _ASSERT = re.compile(r"Assertion failed:\s*(.+?)\s*\[File:\s*(.+?)\]\s*\[Line:\s*(\d+)\]")
+_ENSURE = re.compile(r"Ensure condition failed:\s*(.+?)\s*\[File:\s*(.+?)\]\s*\[Line:\s*(\d+)\]")
+_LOW_LEVEL_FATAL = re.compile(r"LowLevelFatalError\s*\[File:\s*(.+?)\]\s*\[Line:\s*(\d+)\]\s*(.*)")
 _FATAL = re.compile(r"Fatal error:?\s*(.*)")
 _FRAME = re.compile(
-    r"\[Callstack\]\s+(0x[0-9a-fA-F]+)\s+(?P<module>[\w.\-]+)!(?P<func>.+?)"
+    r"\[Callstack\]\s+(?:0x[0-9a-fA-F]+\s+)?(?P<module>[\w.\-]+)!(?P<func>.+?)"
     r"(?:\s+\[(?P<file>[^\]]+?):(?P<line>\d+)\])?\s*$"
 )
 _ENGINE_MODULE = re.compile(r"^(UnrealEditor|UE4Editor|UnrealGame)-(Core|CoreUObject|Engine|Slate\w*|"
                             r"RenderCore|Renderer|RHI|D3D\w*|Launch|UnrealEd|\w*Physics\w*)\b")
 _OS_MODULE = re.compile(r"^(kernel32|ntdll|KERNELBASE|ucrtbase|VCRUNTIME\d*)\.dll$", re.I)
 
+_WIN_USER_PATH = re.compile(r"(?i)([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\s\"'\]\)]+")
+_POSIX_USER_PATH = re.compile(r"(?i)(/(?:Users|home)/)[^/\s\"'\]\)]+")
+
+
+def mask_user_paths(text: str) -> str:
+    """로그 원문이나 경로에서 사용자 계정 이름(C:\\Users\\<이름>, /Users/<이름>, /home/<이름>)을 마스킹한다."""
+    if not text:
+        return text
+    text = _WIN_USER_PATH.sub(r"\g<1><user>", text)
+    return _POSIX_USER_PATH.sub(r"\g<1><user>", text)
+
 
 def _norm_path(p: str | None) -> str | None:
     if not p:
         return None
-    p = p.replace("\\", "/")
-    # 사용자 경로 마스킹 (PRD 10)
-    p = re.sub(r"(?i)/Users/[^/]+/", "/Users/<user>/", p)
+    p = mask_user_paths(p).replace("\\", "/")
     idx = p.find("/Source/")
     return p[idx + 1:] if idx >= 0 else p
 
@@ -41,6 +52,7 @@ def _is_engine(module: str, file: str | None) -> bool:
 
 
 def parse_crash_log(log_text: str) -> dict[str, Any]:
+    log_text = mask_user_paths(log_text)
     exception, address, message = "UNKNOWN", None, ""
     assertion = None
 
@@ -51,6 +63,17 @@ def parse_crash_log(log_text: str) -> dict[str, Any]:
         exception = "ASSERTION"
         assertion = {"expr": m.group(1), "file": _norm_path(m.group(2)), "line": int(m.group(3))}
         message = m.group(0)
+    elif m := _ENSURE.search(log_text):
+        if exception == "UNKNOWN":
+            exception = "ASSERTION"
+        assertion = {"expr": m.group(1), "file": _norm_path(m.group(2)), "line": int(m.group(3))}
+        message = m.group(0)
+    elif m := _LOW_LEVEL_FATAL.search(log_text):
+        if exception == "UNKNOWN":
+            exception = "FATAL_ERROR"
+        assertion = {"expr": m.group(3).strip() or "LowLevelFatalError",
+                     "file": _norm_path(m.group(1)), "line": int(m.group(2))}
+        message = m.group(0).strip()
     if not message and (m := _FATAL.search(log_text)):
         message = m.group(0)
 

@@ -61,6 +61,7 @@ def provider_for(model: str) -> "Provider":
 
 class Provider:
     name = "base"
+    supports_web_search = False
 
     def start(self, text: str) -> list[dict]:
         raise NotImplementedError
@@ -108,6 +109,7 @@ def _claude_tokens_in(usage) -> int:
 
 class AnthropicProvider(Provider):
     name = "anthropic"
+    supports_web_search = True
 
     @staticmethod
     def _create(model: str, **kw):
@@ -220,23 +222,22 @@ def gemini_client():
 
 
 _RETRYABLE = {429, 500, 502, 503, 504}
+_EFFORT_TO_THINKING_LEVEL = {"low": "LOW", "medium": "MEDIUM", "high": "HIGH"}
 
 
 class GeminiProvider(Provider):
     name = "gemini"
-
-    last_retries = 0
+    supports_web_search = False
 
     @classmethod
-    def _call(cls, **kw):
-        """429(무료 한도)·5xx는 지수 백오프로 최대 3회 재시도 (PRD 4.3). 재시도 횟수는 last_retries에 남긴다."""
+    def _call(cls, **kw) -> tuple[Any, int]:
+        """429(무료 한도)·5xx는 지수 백오프로 최대 3회 재시도 (PRD 4.3). (응답, 재시도 횟수)를 돌려준다."""
         from google.genai import errors
 
         last = None
         for attempt in range(4):
-            cls.last_retries = attempt
             try:
-                return gemini_client().models.generate_content(**kw)
+                return gemini_client().models.generate_content(**kw), attempt
             except errors.APIError as e:
                 last = e
                 if "PerDay" in str(e):
@@ -273,6 +274,7 @@ class GeminiProvider(Provider):
     def step(self, model, system, history, specs, effort):
         from google.genai import types
 
+        thinking_level = _EFFORT_TO_THINKING_LEVEL.get(effort)
         config = types.GenerateContentConfig(
             system_instruction=system,
             tools=[types.Tool(function_declarations=[
@@ -280,8 +282,9 @@ class GeminiProvider(Provider):
                                           parameters_json_schema=s["input_schema"]) for s in specs])],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             max_output_tokens=16000,
+            thinking_config=types.ThinkingConfig(thinking_level=thinking_level) if thinking_level else None,
         )
-        resp = self._call(model=model, contents=[types.Content.model_validate(h) for h in history], config=config)
+        resp, retries = self._call(model=model, contents=[types.Content.model_validate(h) for h in history], config=config)
         tin, tout = self._usage(resp)
         cost = 0.0 if GEMINI_FREE_TIER else gemini_cost(model, tin, tout)
 
@@ -312,7 +315,7 @@ class GeminiProvider(Provider):
             stop = "tool_use" if calls else "end"
         text = " ".join(p.text for p in parts if p.text and not p.thought).strip()
         return Turn(stop=stop, text=text, tool_calls=calls, raw=raw, model=model,
-                    tokens_in=tin, tokens_out=tout, cost=cost, retries=GeminiProvider.last_retries)
+                    tokens_in=tin, tokens_out=tout, cost=cost, retries=retries)
 
     def append_assistant(self, history, turn):
         # 모델 응답 Content를 통째로 붙인다 (thought_signature 보존 필수)
@@ -338,12 +341,12 @@ class GeminiProvider(Provider):
     def structured(self, model, system, text, schema):
         from google.genai import types
 
-        resp = self._call(model=model, contents=text, config=types.GenerateContentConfig(
+        resp, retries = self._call(model=model, contents=text, config=types.GenerateContentConfig(
             system_instruction=system, response_mime_type="application/json",
             response_json_schema=schema, max_output_tokens=8000))
         tin, tout = self._usage(resp)
         usage = Usage(model, tin, tout, 0.0 if GEMINI_FREE_TIER else gemini_cost(model, tin, tout),
-                      retries=GeminiProvider.last_retries)
+                      retries=retries)
         try:
             return json.loads(resp.text), usage
         except (TypeError, ValueError):

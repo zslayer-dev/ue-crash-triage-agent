@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import DB_PATH
+from .log_parser import mask_user_paths
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -52,20 +54,38 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS read_ranges (
     run_id TEXT, path TEXT, start_line INTEGER, end_line INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_reports_run_created ON reports(run_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_read_ranges_run ON read_ranges(run_id);
 """
 
 # 진행 중으로 보고 "이어서 실행"을 허용하는 상태
 RESUMABLE = {"queued", "investigating", "reviewing", "stopped"}
 TERMINAL = {"done", "rejected", "failed"}
 
+_init_lock = threading.Lock()
+_initialized_dbs: set[Path] = set()
+
+
+def _ensure_initialized(conn: sqlite3.Connection, resolved: Path) -> None:
+    if resolved in _initialized_dbs and resolved.exists():
+        return
+    with _init_lock:
+        if resolved not in _initialized_dbs or not resolved.exists():
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.executescript(SCHEMA)
+            _initialized_dbs.add(resolved)
+
 
 @contextmanager
-def connect(path: Path = DB_PATH):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+def connect(path: Path | None = None):
+    target = path if path is not None else DB_PATH
+    resolved = target.resolve()
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(resolved, timeout=30.0)
     conn.row_factory = sqlite3.Row
     try:
-        conn.executescript(SCHEMA)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        _ensure_initialized(conn, resolved)
         yield conn
         conn.commit()
     finally:
@@ -75,11 +95,12 @@ def connect(path: Path = DB_PATH):
 def create_run(crash_log: str, note: str, config_label: str, config_json: str,
                scenario_id: str | None = None) -> str:
     run_id = uuid.uuid4().hex[:12]
+    masked_log = mask_user_paths(crash_log)
     with connect() as c:
         c.execute(
             "INSERT INTO runs (id, status, crash_log, note, config_label, config_json,"
             " scenario_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
-            (run_id, "queued", crash_log, note, config_label, config_json, scenario_id, time.time()),
+            (run_id, "queued", masked_log, note, config_label, config_json, scenario_id, time.time()),
         )
     return run_id
 
@@ -94,6 +115,32 @@ def list_runs(limit: int = 100) -> list[dict[str, Any]]:
     with connect() as c:
         rows = c.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
+
+
+def list_runs_with_latest_report(limit: int = 200) -> list[dict[str, Any]]:
+    """실행 목록과 각 실행의 최신 리포트 본문을 단일 쿼리로 조회한다 (N+1 방지)."""
+    sql = """
+        SELECT r.*, rep.body_json AS latest_report_json,
+               rep.review_verdict AS latest_review_verdict,
+               rep.issue_url AS latest_issue_url
+        FROM runs r
+        LEFT JOIN (
+            SELECT run_id, body_json, review_verdict, issue_url,
+                   ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY created_at DESC, rowid DESC) AS rn
+            FROM reports
+        ) rep ON rep.run_id = r.id AND rep.rn = 1
+        ORDER BY r.created_at DESC
+        LIMIT ?
+    """
+    with connect() as c:
+        rows = c.execute(sql, (limit,)).fetchall()
+    out = []
+    for row in rows:
+        d = dict(row)
+        raw = d.pop("latest_report_json", None)
+        d["latest_report"] = json.loads(raw) if raw else None
+        out.append(d)
+    return out
 
 
 def update_run(run_id: str, **fields: Any) -> None:

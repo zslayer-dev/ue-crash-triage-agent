@@ -145,7 +145,8 @@ def _investigate(run_id: str, cfg: AppConfig, provider: llm.Provider, emit: Even
         _check_limits(run_id, limits, session_start, base_ms)
 
         t0 = time.perf_counter()
-        turn = provider.step(cfg.investigator_model, prompts.INVESTIGATOR_SYSTEM, history, specs, cfg.effort)
+        system_prompt = prompts.investigator_system(provider.supports_web_search)
+        turn = provider.step(cfg.investigator_model, system_prompt, history, specs, cfg.effort)
         ms = (time.perf_counter() - t0) * 1000
         db.add_step(run_id, "investigator", "llm", reason=turn.text[:2000] or None,
                     output={"stop": turn.stop, "model": turn.model, "retries": turn.retries,
@@ -198,7 +199,7 @@ def _handle_tool_calls(run_id: str, cfg: AppConfig, provider: llm.Provider, hist
     limits = cfg.limits
     counts = _call_counts(run_id)
     results: list[tuple[llm.ToolCall, dict, bool]] = []
-    submitted = False
+    pending_report: tuple[llm.ToolCall, dict, float] | None = None
 
     for c in calls:
         name, args = c.name, c.args if isinstance(c.args, dict) else {}
@@ -219,20 +220,20 @@ def _handle_tool_calls(run_id: str, cfg: AppConfig, provider: llm.Provider, hist
                     raise FailRun("리포트 형식 오류가 반복됐어요: " + "; ".join(problems))
                 db.update_run(run_id, report_retries=r["report_retries"] + 1)
                 out, is_err = {"error": "리포트 검증 실패: " + "; ".join(problems)}, True
+                db.add_step(run_id, "investigator", "tool", tool_name=name, reason="최종 리포트 제출",
+                            input_=args, output=out, ms=(time.perf_counter() - t0) * 1000,
+                            error=out.get("error"))
+                results.append((c, out, is_err))
             else:
-                report_id = db.save_report(run_id, args)
-                out, is_err = {"report_id": report_id}, False
-                submitted = True
-                emit(f"📝 리포트 제출: [{args['category']}] {args['summary']}")
-            db.add_step(run_id, "investigator", "tool", tool_name=name, reason="최종 리포트 제출",
-                        input_=args, output=out, ms=(time.perf_counter() - t0) * 1000,
-                        error=out.get("error"))
+                # 같은 턴의 다른 도구에서 StopRun이 나도 고아 리포트가 남지 않도록 배치 끝에서 저장한다
+                pending_report = (c, args, (time.perf_counter() - t0) * 1000)
+                results.append((c, {}, False))
         else:
             key = _call_key(name, args)
             prior = counts.get(key, 0)
             if prior >= limits.max_same_call_repeats:
                 raise StopRun(f"같은 호출 반복: {name}")
-            if prior == limits.max_same_call_repeats - 1:
+            if prior >= 1:
                 out, is_err = {"error": "이미 같은 입력으로 호출했어요. 이전 결과를 참고하고 다른 방법을 쓰세요."}, True
             else:
                 out, is_err = tools.execute(run_id, name, args)
@@ -242,8 +243,18 @@ def _handle_tool_calls(run_id: str, cfg: AppConfig, provider: llm.Provider, hist
                         input_=args, output=out, ms=ms, error=out.get("error") if is_err else None)
             db.add_metrics(run_id, ms=ms, tool_calls=1)
             emit(f"🔧 {name} — {reason or ''}" + (" ⚠️" if is_err else ""))
+            results.append((c, out, is_err))
 
-        results.append((c, out, is_err))
+    submitted = False
+    if pending_report is not None:
+        c, args, ms = pending_report
+        report_id = db.save_report(run_id, args)
+        out = {"report_id": report_id}
+        db.add_step(run_id, "investigator", "tool", tool_name="submit_report", reason="최종 리포트 제출",
+                    input_=args, output=out, ms=ms)
+        emit(f"📝 리포트 제출: [{args['category']}] {args['summary']}")
+        results = [(call, out if call is c else res, is_err) for call, res, is_err in results]
+        submitted = True
 
     provider.append_tool_results(history, results)
     if submitted:

@@ -55,10 +55,12 @@ def grade(run: dict, scenario: dict) -> dict:
                 if ev["path"].replace("\\", "/").lstrip("/") == path and abs(ev["line"] - line) <= LINE_TOLERANCE:
                     location_ok = True
         hallucinated = bool(agent.evidence_problems(run["id"], report))
-    format_ok = bool(report) and not tools.validate_report(report)
+    has_report = report is not None
+    format_ok = (not tools.validate_report(report)) if has_report else None
     return {
-        "completed": completed, "category_ok": category_ok, "location_ok": location_ok,
-        "hallucinated": hallucinated, "format_ok": format_ok, "category": report["category"] if report else "-",
+        "completed": completed, "has_report": has_report, "category_ok": category_ok,
+        "location_ok": location_ok, "hallucinated": hallucinated, "format_ok": format_ok,
+        "category": report["category"] if report else "-",
         "verdict": rep["review_verdict"] if rep else "-",
     }
 
@@ -86,6 +88,12 @@ def summarize(rows: list[dict]) -> str:
     def pct(xs, key):
         return f"{100 * sum(1 for x in xs if x[key]) / len(xs):.0f}%"
 
+    def format_pct(xs):
+        submitted = [x for x in xs if x.get("has_report", x.get("format_ok") is not None)]
+        if not submitted:
+            return "-"
+        return f"{100 * sum(1 for x in submitted if x['format_ok']) / len(submitted):.0f}%"
+
     out = [f"# 평가 결과\n\n_{time.strftime('%Y-%m-%d %H:%M')} · 시나리오 {len({r['scenario'] for r in rows})}개_\n",
            "## 세팅별 비교\n",
            "| 세팅 | 실행 수 | 완료율 | 분류 정확도 | 위치 정확도 | 환각률 | 형식 정상률 | 평균 시간(초) | 평균 비용($) | 평균 도구 호출 |",
@@ -93,11 +101,12 @@ def summarize(rows: list[dict]) -> str:
     for name, xs in by_cfg.items():
         n = len(xs)
         out.append(f"| {name} | {n} | {pct(xs, 'completed')} | {pct(xs, 'category_ok')} | {pct(xs, 'location_ok')} | "
-                   f"{pct(xs, 'hallucinated')} | {pct(xs, 'format_ok')} | {sum(x['seconds'] for x in xs) / n:.1f} | "
+                   f"{pct(xs, 'hallucinated')} | {format_pct(xs)} | {sum(x['seconds'] for x in xs) / n:.1f} | "
                    f"{sum(x['cost'] for x in xs) / n:.4f} | {sum(x['tool_calls'] for x in xs) / n:.1f} |")
 
     fails = [r for r in rows
-             if not (r["completed"] and r["category_ok"] and r["location_ok"] and r["format_ok"]) or r["hallucinated"]]
+             if not (r["completed"] and r["category_ok"] and r["location_ok"] and r["format_ok"] is True)
+             or r["hallucinated"]]
     out += ["\n## 실패 사례\n",
             "| 실행 ID | 세팅 | 시나리오 | 상태 | 분류(예측) | 문제 | 원인 단계 (직접 기입) | 개선 조치 (직접 기입) |",
             "|---|---|---|---|---|---|---|---|"]
@@ -105,14 +114,15 @@ def summarize(rows: list[dict]) -> str:
         problems = []
         if not r["completed"]:
             problems.append(f"미완료({r['status']}: {r['stop_reason'][:60]})")
-        if not r["category_ok"]:
-            problems.append("분류 오답")
-        if not r["location_ok"]:
-            problems.append("위치 누락")
-        if r["hallucinated"]:
-            problems.append("환각 근거")
-        if not r["format_ok"]:
-            problems.append("필드 형식 오염")
+        if r.get("has_report", r.get("format_ok") is not None):
+            if not r["category_ok"]:
+                problems.append("분류 오답")
+            if not r["location_ok"]:
+                problems.append("위치 누락")
+            if r["hallucinated"]:
+                problems.append("환각 근거")
+            if r["format_ok"] is False:
+                problems.append("필드 형식 오염")
         out.append(f"| {r['run_id']} | {r['config']} | {r['scenario']} | {r['status']} | {r['category']} | "
                    f"{', '.join(problems)} | | |")
     if not fails:

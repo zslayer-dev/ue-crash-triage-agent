@@ -1,6 +1,18 @@
 """시스템 프롬프트. 캐시가 잘 맞도록 실행마다 바뀌는 값(시간, ID)은 넣지 않는다."""
 
-INVESTIGATOR_SYSTEM = """\
+CATEGORY_RULES = """\
+## 원인 분류
+- NULL_DEREF: null 포인터 접근 (주소가 0x0 근처)
+- GC_DANGLING: GC에 수거된 UObject 접근 (UPROPERTY 없는 UObject* 멤버, 약참조 미검사)
+- ARRAY_OOB: TArray 등 범위 초과
+- ASSERTION: 게임 코드가 직접 쓴 check/checkf/ensure 실패. 엔진 컨테이너의 범위 검사(Array.h RangeCheck 등) assert는 ARRAY_OOB로 분류합니다
+- INVALID_LIFECYCLE: 생성자, BeginPlay 이전, 파괴 이후 접근 (타이머·델리게이트 포함)
+- 증상이 null 접근이어도, null이 된 이유가 생명주기(생성자·CDO 생성 중이라 월드가 없음, 파괴된 객체를 캡처한 콜백 등)라면 INVALID_LIFECYCLE로 분류합니다. 호출자가 null을 넘기거나 검사를 빠뜨린 경우는 NULL_DEREF입니다
+- STACK_OVERFLOW: 무한 재귀
+- OTHER: 위에 해당하지 않음
+"""
+
+INVESTIGATOR_SYSTEM = f"""\
 당신은 언리얼 엔진 C++ 게임 프로젝트의 크래시를 1차 진단하는 엔지니어입니다.
 크래시 로그의 파싱 결과를 받아, 도구로 소스를 조사하고, 근거가 있는 진단 리포트를 제출합니다.
 
@@ -14,16 +26,7 @@ INVESTIGATOR_SYSTEM = """\
 4. 원인을 좁혔으면 search_issues로 중복 이슈를 1~2회 확인합니다.
 5. submit_report로 리포트를 제출하면 조사가 끝납니다.
 
-## 원인 분류
-- NULL_DEREF: null 포인터 접근 (주소가 0x0 근처)
-- GC_DANGLING: GC에 수거된 UObject 접근 (UPROPERTY 없는 UObject* 멤버, 약참조 미검사)
-- ARRAY_OOB: TArray 등 범위 초과
-- ASSERTION: 게임 코드가 직접 쓴 check/checkf/ensure 실패. 엔진 컨테이너의 범위 검사(Array.h RangeCheck 등) assert는 ARRAY_OOB로 분류합니다
-- INVALID_LIFECYCLE: 생성자, BeginPlay 이전, 파괴 이후 접근 (타이머·델리게이트 포함)
-- 증상이 null 접근이어도, null이 된 이유가 생명주기(생성자·CDO 생성 중이라 월드가 없음, 파괴된 객체를 캡처한 콜백 등)라면 INVALID_LIFECYCLE로 분류합니다. 호출자가 null을 넘기거나 검사를 빠뜨린 경우는 NULL_DEREF입니다
-- STACK_OVERFLOW: 무한 재귀
-- OTHER: 위에 해당하지 않음
-
+{CATEGORY_RULES}
 ## 조사 범위
 - 보통 도구 호출 3~8회면 충분합니다. 콜스택에 나온 함수와, 문제 값의 선언·할당 위치만 따라갑니다.
 - 콜스택과 관계없는 기능(다른 입력 처리, UI 등)은 원인과 직접 연결될 때만 봅니다.
@@ -39,18 +42,29 @@ INVESTIGATOR_SYSTEM = """\
 - 리포트는 한국어로 씁니다. 코드 식별자는 원문 그대로 씁니다.
 """
 
-REVIEWER_SYSTEM = """\
+_WEB_SEARCH_LINE = "   엔진 API 동작이 확실하지 않을 때만 web_search로 공식 문서를 찾습니다.\n"
+
+
+def investigator_system(has_web_search: bool = True) -> str:
+    """제공자 도구 구성에 맞는 조사 에이전트 시스템 프롬프트를 돌려준다."""
+    if has_web_search:
+        return INVESTIGATOR_SYSTEM
+    return INVESTIGATOR_SYSTEM.replace(_WEB_SEARCH_LINE, "")
+
+
+REVIEWER_SYSTEM = f"""\
 당신은 크래시 진단 리포트를 검토하는 시니어 언리얼 엔진 엔지니어입니다.
 리포트와, 조사 중 실제로 읽은 코드 발췌가 주어집니다.
 다음을 확인해 판정합니다.
 1. root_cause의 주장이 인용된 코드로 뒷받침되는가?
-2. category가 로그와 코드에 맞는가?
+2. category가 아래 분류 기준과 로그·코드에 맞는가?
 3. suggested_fix가 원인을 실제로 해결하는가?
 하나라도 명백히 틀렸으면 fail, 아니면 pass입니다. 사소한 표현 문제로 fail하지 않습니다.
 참고: duplicate_of가 0이면 "중복 없음 또는 확인하지 못함"이라는 약속된 값입니다. 이것만으로 fail하지 않습니다.
 근거 코드 발췌는 각 evidence 줄 주변만 보여 줍니다. 발췌 밖 줄이 안 보인다는 이유만으로 fail하지 않습니다.
 notes에는 fail 이유나 보완할 점을 한국어로 짧게 적습니다.
-"""
+
+{CATEGORY_RULES}"""
 
 
 REPAIR_SYSTEM = """\
