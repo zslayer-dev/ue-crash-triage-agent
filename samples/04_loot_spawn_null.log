@@ -1,0 +1,14 @@
+[2026.12.12-10.14.02:310][1840]LogTemp: Turret_C_3 took 25.0 damage (HP 0.0)
+[2026.12.12-10.14.02:311][1840]LogSpawn: Warning: SpawnActor failed because of collision at the spawn location [X=1210.000 Y=-340.000 Z=95.000] for [BP_LootCrate_C]
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: === Critical error: ===
+[2026.12.12-10.14.02:312][1840]LogWindows: Error:
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: Fatal error!
+[2026.12.12-10.14.02:312][1840]LogWindows: Error:
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x00000000000002d8
+[2026.12.12-10.14.02:312][1840]LogWindows: Error:
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: [Callstack] 0x00007ffb2e61c0a4 UnrealEditor-Engine.dll!AActor::SetLifeSpan() []
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: [Callstack] 0x00007ffaf0a3b512 UnrealEditor-CrashDemo.dll!ULootDropComponent::DropLoot() [D:\Projects\CrashDemo\Source\CrashDemo\Private\LootDropComponent.cpp:18]
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: [Callstack] 0x00007ffaf0a3e0c1 UnrealEditor-CrashDemo.dll!ATurretActor::HandleDeath() [D:\Projects\CrashDemo\Source\CrashDemo\Private\TurretActor.cpp:46]
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: [Callstack] 0x00007ffb2e5f9a10 UnrealEditor-Engine.dll!AActor::TakeDamage() []
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: [Callstack] 0x00007ffb2e7c9e01 UnrealEditor-Engine.dll!UWorld::Tick() []
+[2026.12.12-10.14.02:312][1840]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

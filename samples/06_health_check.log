@@ -1,0 +1,11 @@
+[2026.12.12-13.40.11:502][3301]LogTemp: Turret_C_1 took 40.0 damage (HP 20.0)
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: appError called: Assertion failed: Health > 0.f [File:D:\Projects\CrashDemo\Source\CrashDemo\Private\HealthComponent.cpp] [Line: 15]
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: === Critical error: ===
+[2026.12.12-13.40.12:010][3315]LogWindows: Error:
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: Assertion failed: Health > 0.f [File:D:\Projects\CrashDemo\Source\CrashDemo\Private\HealthComponent.cpp] [Line: 15]
+[2026.12.12-13.40.12:010][3315]LogWindows: Error:
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: [Callstack] 0x00007ffb3c1a4f12 UnrealEditor-Core.dll!FDebug::CheckVerifyFailedImpl2() []
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: [Callstack] 0x00007ffaf0a44a19 UnrealEditor-CrashDemo.dll!UHealthComponent::ApplyDamage() [D:\Projects\CrashDemo\Source\CrashDemo\Private\HealthComponent.cpp:15]
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: [Callstack] 0x00007ffaf0a1f640 UnrealEditor-Engine.dll!AActor::TakeDamage() []
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: [Callstack] 0x00007ffb2e7c9e01 UnrealEditor-Engine.dll!UWorld::Tick() []
+[2026.12.12-13.40.12:010][3315]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

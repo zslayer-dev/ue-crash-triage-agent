@@ -1,0 +1,14 @@
+[2026.12.12-11.02.40:118][2210]LogPhysics: Display: BP_RollingBarrel_C_2 began overlap with DamageZone_1
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: === Critical error: ===
+[2026.12.12-11.02.40:119][2210]LogWindows: Error:
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: Fatal error!
+[2026.12.12-11.02.40:119][2210]LogWindows: Error:
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000190
+[2026.12.12-11.02.40:119][2210]LogWindows: Error:
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffaf0a41c27 UnrealEditor-CrashDemo.dll!ADamageZone::OnZoneBeginOverlap() [D:\Projects\CrashDemo\Source\CrashDemo\Private\DamageZone.cpp:23]
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffaf0a41f80 UnrealEditor-CrashDemo.dll!ADamageZone::execOnZoneBeginOverlap() []
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffb3c58e2a1 UnrealEditor-CoreUObject.dll!UFunction::Invoke() []
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffb3c5a1d04 UnrealEditor-CoreUObject.dll!UObject::ProcessEvent() []
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffb2e4c7b33 UnrealEditor-Engine.dll!UPrimitiveComponent::BeginComponentOverlap() []
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffb2e4d0012 UnrealEditor-Engine.dll!UPrimitiveComponent::UpdateOverlapsImpl() []
+[2026.12.12-11.02.40:119][2210]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

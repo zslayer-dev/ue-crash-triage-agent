@@ -1,0 +1,15 @@
+[2026.12.12-09.00.03:441][  0]LogInit: Display: Loading module CrashDemo
+[2026.12.12-09.00.03:902][  0]LogUObjectArray: Display: Creating class default objects for module CrashDemo
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: === Critical error: ===
+[2026.12.12-09.00.03:905][  0]LogWindows: Error:
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: Fatal error!
+[2026.12.12-09.00.03:905][  0]LogWindows: Error:
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x00000000000005c0
+[2026.12.12-09.00.03:905][  0]LogWindows: Error:
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ffb2e3a0b11 UnrealEditor-Engine.dll!UWorld::GetTimeSeconds() []
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ffaf0a3d812 UnrealEditor-CrashDemo.dll!ATurretActor::ATurretActor() [D:\Projects\CrashDemo\Source\CrashDemo\Private\TurretActor.cpp:17]
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ffb3c5f0c33 UnrealEditor-CoreUObject.dll!UClass::CreateDefaultObject() []
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ffb3c602a90 UnrealEditor-CoreUObject.dll!UObjectLoadAllCompiledInDefaultProperties() []
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ffb3c6031f4 UnrealEditor-CoreUObject.dll!ProcessNewlyLoadedUObjects() []
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ff6a1b0c0de UnrealEditor.exe!FEngineLoop::PreInitPostStartupScreen() []
+[2026.12.12-09.00.03:905][  0]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

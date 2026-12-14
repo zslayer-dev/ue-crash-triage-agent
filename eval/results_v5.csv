@@ -1,0 +1,51 @@
+config,scenario,run_id,status,stop_reason,seconds,cost,tool_calls,tokens_in,tokens_out,completed,category_ok,location_ok,hallucinated,format_ok,category,verdict
+base,S01,fcb16bde081e,awaiting_approval,,9.6,0.0,6,23710,839,True,True,True,False,True,ARRAY_OOB,pass
+base,S02,5f63f5e626bf,awaiting_approval,,43.3,0.0,9,33833,1034,True,True,False,False,True,GC_DANGLING,pass
+base,S03,454ea66c750a,awaiting_approval,,7.1,0.0,5,17767,735,True,True,True,False,True,NULL_DEREF,pass
+base,S04,d0063ed326d3,awaiting_approval,,22.3,0.0,4,14635,676,True,True,True,False,True,NULL_DEREF,pass
+base,S05,bc9053c6e318,awaiting_approval,,32.7,0.0,2,9252,532,True,True,True,False,True,NULL_DEREF,pass
+base,S06,107e774b4a2d,awaiting_approval,,8.8,0.0,4,16609,591,True,True,True,False,True,ASSERTION,pass
+base,S07,7ceff0089a37,awaiting_approval,,34.9,0.0,4,15074,653,True,True,True,False,True,INVALID_LIFECYCLE,pass
+base,S08,4fda0794d0e3,awaiting_approval,,9.7,0.0,3,12369,724,True,True,True,False,True,INVALID_LIFECYCLE,pass
+base,S09,2cd814d96508,awaiting_approval,,4.5,0.0,2,16071,612,True,True,True,False,True,STACK_OVERFLOW,pass
+base,S10,4fac093063e0,awaiting_approval,,5.1,0.0,3,11683,602,True,True,True,False,True,NULL_DEREF,pass
+desc-v1,S01,0a90961c9b12,awaiting_approval,,33.5,0.0,3,10253,671,False,True,True,False,True,ARRAY_OOB,error
+desc-v1,S02,6bc03387e1c3,awaiting_approval,,15.4,0.0,5,16150,834,True,True,False,False,True,GC_DANGLING,pass
+desc-v1,S03,f0461b84e991,awaiting_approval,,6.7,0.0,5,15602,824,True,True,True,False,True,NULL_DEREF,pass
+desc-v1,S04,35542c59aff7,awaiting_approval,,31.9,0.0,2,6578,497,False,True,True,False,True,NULL_DEREF,error
+desc-v1,S05,53474bd2a5d5,awaiting_approval,,19.1,0.0,5,16869,779,True,True,True,False,True,NULL_DEREF,pass
+desc-v1,S06,3a498608fd7d,awaiting_approval,,6.5,0.0,4,12670,611,True,True,True,False,True,ASSERTION,pass
+desc-v1,S07,f0e138ff14a0,awaiting_approval,,20.5,0.0,2,8274,538,True,True,True,False,True,INVALID_LIFECYCLE,pass
+desc-v1,S08,73b88b236a47,awaiting_approval,,37.3,0.0,2,8050,550,True,True,True,False,True,INVALID_LIFECYCLE,pass
+desc-v1,S09,afb8d9e56e5b,awaiting_approval,,4.7,0.0,2,14817,596,True,True,True,False,True,STACK_OVERFLOW,pass
+desc-v1,S10,849e0aea12ba,awaiting_approval,,5.4,0.0,3,10317,666,True,True,True,False,True,NULL_DEREF,pass
+no-review,S01,4dab3e16cdf8,awaiting_approval,,46.9,0.0,10,39463,993,True,True,True,False,True,ARRAY_OOB,skipped
+no-review,S02,60b8ab817a6e,awaiting_approval,,7.8,0.0,6,20695,791,True,True,False,False,True,GC_DANGLING,skipped
+no-review,S03,4619c220aa6d,stopped,"API 오류: Gemini 429: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 36.246001501s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.5-flash-lite', 'location': 'global'}, 'quotaValue': '15'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '36s'}]}}",40.7,0.0,4,10265,240,False,False,False,False,False,-,-
+no-review,S04,d9a77e2baa01,awaiting_approval,,16.9,0.0,3,10272,612,True,True,True,False,True,NULL_DEREF,skipped
+no-review,S05,3edb183c02b0,awaiting_approval,,4.7,0.0,3,10667,551,True,True,True,False,True,NULL_DEREF,skipped
+no-review,S06,faef52756401,awaiting_approval,,34.7,0.0,4,12640,572,True,True,True,False,True,ASSERTION,skipped
+no-review,S07,1fd3cceecf11,awaiting_approval,,15.4,0.0,2,8023,434,True,True,True,False,True,INVALID_LIFECYCLE,skipped
+no-review,S08,ec2d840111e8,awaiting_approval,,4.0,0.0,2,7680,556,True,True,True,False,True,INVALID_LIFECYCLE,skipped
+no-review,S09,252f64e72873,awaiting_approval,,3.6,0.0,2,12524,491,True,True,True,False,True,STACK_OVERFLOW,skipped
+no-review,S10,521569988a51,awaiting_approval,,54.0,0.0,12,43048,969,True,True,True,False,True,NULL_DEREF,skipped
+max8,S01,1ebdb0eb4e5c,stopped,도구 호출 8회 (한도 8),7.3,0.0,8,25259,452,False,False,False,False,False,-,-
+max8,S02,ea0969e3f82a,awaiting_approval,,64.9,0.0,5,18508,843,True,True,False,False,True,GC_DANGLING,pass
+max8,S03,90534b515589,awaiting_approval,,7.5,0.0,5,17763,804,True,True,True,False,True,NULL_DEREF,pass
+max8,S04,5a1cf9610d3b,stopped,"API 오류: Gemini 429: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 31.96334997s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.5-flash-lite'}, 'quotaValue': '15'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '31s'}]}}",31.1,0.0,3,7390,179,False,False,False,False,False,-,-
+max8,S05,532b1ecd681e,awaiting_approval,,8.8,0.0,3,12214,597,True,True,True,False,True,NULL_DEREF,pass
+max8,S06,cb58b0a549d1,awaiting_approval,,6.7,0.0,4,13817,659,True,True,True,False,True,ASSERTION,pass
+max8,S07,40e804d97483,stopped,"API 오류: Gemini 429: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 46.46578934s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.5-flash-lite'}, 'quotaValue': '15'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '46s'}]}}",29.9,0.0,1,2317,79,False,False,False,False,False,-,-
+max8,S08,cf75f4c0b2ab,awaiting_approval,,22.3,0.0,3,12355,651,True,True,True,False,True,INVALID_LIFECYCLE,pass
+max8,S09,969699ecbded,awaiting_approval,,4.7,0.0,2,15899,591,True,True,True,False,True,STACK_OVERFLOW,pass
+max8,S10,6d1fb5090450,awaiting_approval,,7.7,0.0,6,21468,930,True,True,True,False,True,NULL_DEREF,pass
+haiku,S01,a5c3ef9a646b,awaiting_approval,,36.7,0.0059,8,80737,5674,True,True,True,False,True,ARRAY_OOB,pass
+haiku,S02,b6881dfedda4,awaiting_approval,,33.2,0.0061,6,57283,6306,True,True,True,False,True,GC_DANGLING,pass
+haiku,S03,a06e57c9f9ce,awaiting_approval,,24.8,0.0047,4,38487,4870,True,True,True,False,True,NULL_DEREF,pass
+haiku,S04,a5890e8c309a,awaiting_approval,,21.8,0.0045,3,39646,4317,True,True,True,False,True,NULL_DEREF,pass
+haiku,S05,761f1ae95894,awaiting_approval,,19.1,0.0039,2,37176,3451,True,True,True,False,True,NULL_DEREF,pass
+haiku,S06,49d88b2327b4,awaiting_approval,,21.9,0.0043,4,49005,3901,True,True,True,False,True,ASSERTION,pass
+haiku,S07,6e7476700b92,awaiting_approval,,18.2,0.0037,2,37487,2984,True,False,True,False,True,NULL_DEREF,pass
+haiku,S08,83cef2a2e35f,awaiting_approval,,28.0,0.0052,5,64403,5078,True,True,True,False,True,INVALID_LIFECYCLE,pass
+haiku,S09,033cbe90f949,awaiting_approval,,17.8,0.0043,4,46304,3113,True,True,True,False,True,STACK_OVERFLOW,pass
+haiku,S10,6d408d9e8843,awaiting_approval,,30.2,0.0054,5,51872,5819,True,True,True,False,True,NULL_DEREF,pass

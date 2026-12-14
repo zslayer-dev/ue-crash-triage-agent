@@ -1,0 +1,13 @@
+[2026.12.12-17.30.55:620][7004]LogAI: BP_CompanionBot_C_0 (AIController_1) destroyed target Turret_C_2
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: === Critical error: ===
+[2026.12.12-17.30.55:621][7004]LogWindows: Error:
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: Fatal error!
+[2026.12.12-17.30.55:621][7004]LogWindows: Error:
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000310
+[2026.12.12-17.30.55:621][7004]LogWindows: Error:
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: [Callstack] 0x00007ffb2e9a1c03 UnrealEditor-Engine.dll!APlayerState::GetScore() []
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: [Callstack] 0x00007ffaf0a4d120 UnrealEditor-CrashDemo.dll!UScoreLibrary::AddKillScore() [D:\Projects\CrashDemo\Source\CrashDemo\Private\ScoreLibrary.cpp:7]
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: [Callstack] 0x00007ffaf0a3e044 UnrealEditor-CrashDemo.dll!ATurretActor::HandleDeath() [D:\Projects\CrashDemo\Source\CrashDemo\Private\TurretActor.cpp:45]
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: [Callstack] 0x00007ffb2e5f9a10 UnrealEditor-Engine.dll!AActor::TakeDamage() []
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: [Callstack] 0x00007ffb2e7c9e01 UnrealEditor-Engine.dll!UWorld::Tick() []
+[2026.12.12-17.30.55:621][7004]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

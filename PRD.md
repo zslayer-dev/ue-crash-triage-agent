@@ -275,18 +275,21 @@ SQLite 테이블:
 ### 9.1 평가 세트
 직접 만든 UE 샘플 프로젝트(공개 저장소)에 크래시를 일부러 심고, 각 크래시의 로그를 수집한다. 원인을 알고 심었으므로 정답이 확실하다.
 
-| # | 심을 크래시 | 정답 분류 |
-|---|---|---|
-| 1 | 스폰 실패한 액터 포인터 사용 | `NULL_DEREF` |
-| 2 | `Cast<>` 실패 결과를 검사 없이 사용 | `NULL_DEREF` |
-| 3 | `UPROPERTY` 없는 `UObject*` 멤버가 GC된 뒤 접근 | `GC_DANGLING` |
-| 4 | 인벤토리 `TArray` 인덱스 범위 초과 | `ARRAY_OOB` |
-| 5 | 게임 코드의 `check(Health > 0)` 실패 | `ASSERTION` |
-| 6 | 생성자에서 `GetWorld()` 결과 사용 | `INVALID_LIFECYCLE` |
-| 7 | 파괴된 액터를 가리키는 타이머 콜백 | `INVALID_LIFECYCLE` |
-| 8 | 상호 호출 함수의 무한 재귀 | `STACK_OVERFLOW` |
-| 9 | 원인 코드가 콜스택 최상단이 아닌 경우 (호출자가 잘못된 값 전달) | `NULL_DEREF` |
-| 10 | 같은 원인의 크래시가 이미 이슈로 등록된 경우 | 중복 판정 |
+| # | 심은 크래시 | 정답 분류 | 정답 위치 |
+|---|---|---|---|
+| S01 | 퀵슬롯 번호(1부터)를 `TArray` 인덱스로 사용 | `ARRAY_OOB` | `CrashDemoCharacter.cpp:52` |
+| S02 | `UPROPERTY` 없는 `UObject*` 멤버가 GC된 뒤 접근 | `GC_DANGLING` | `CrashDemoCharacter.h:34` |
+| S03 | 클라이언트에서 `GetAuthGameMode()` 결과(null) 사용. 원인이 콜스택 최상단 아님 | `NULL_DEREF` | `CrashDemoPlayerController.cpp:11` |
+| S04 | 충돌로 스폰에 실패한 액터(null) 사용 | `NULL_DEREF` | `LootDropComponent.cpp:18` |
+| S05 | `Cast<>` 실패 결과를 검사 없이 사용 | `NULL_DEREF` | `DamageZone.cpp:23` |
+| S06 | 게임 코드의 `check(Health > 0.f)` 실패 | `ASSERTION` | `HealthComponent.cpp:15` |
+| S07 | 생성자(CDO 생성 중)에서 `GetWorld()` 결과 사용 | `INVALID_LIFECYCLE` | `TurretActor.cpp:17` |
+| S08 | 파괴된 액터의 `this`를 캡처한 타이머 람다 실행 | `INVALID_LIFECYCLE` | `TurretActor.cpp:36~38` |
+| S09 | 연계 퀘스트가 서로를 갱신하는 무한 재귀 | `STACK_OVERFLOW` | `QuestManager.cpp:22` |
+| S10 | 호출자가 null(AI의 `PlayerState`)을 넘김. 원인이 콜스택 최상단 아님 | `NULL_DEREF` | `TurretActor.cpp:45` |
+
+- 로그는 모두 직접 만든 합성 로그다(`synthetic: true`). 데모 코드는 UE에서 컴파일해 확인하지 않았다.
+- 처음 계획한 "이미 등록된 이슈와 중복 판정" 시나리오는 GitHub 저장소 설정이 필요해 평가 세트에서 뺐다. 중복 검색 도구(`search_issues`)와 승인 화면의 중복 경고는 구현돼 있다.
 
 ### 9.2 측정 지표
 

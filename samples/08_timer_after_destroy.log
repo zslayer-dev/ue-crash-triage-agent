@@ -1,0 +1,15 @@
+[2026.12.12-15.21.07:880][5120]LogTemp: Turret_C_4 took 30.0 damage (HP 0.0)
+[2026.12.12-15.21.07:881][5120]LogActor: Turret_C_4 destroyed
+[2026.12.12-15.21.08:204][5130]LogGarbage: Collecting garbage (purging 1288 objects)
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: === Critical error: ===
+[2026.12.12-15.21.09:902][5182]LogWindows: Error:
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: Fatal error!
+[2026.12.12-15.21.09:902][5182]LogWindows: Error:
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION writing address 0xffffffffffffffff
+[2026.12.12-15.21.09:902][5182]LogWindows: Error:
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: [Callstack] 0x00007ffaf0a3da40 UnrealEditor-CrashDemo.dll!`ATurretActor::StartReload'::`2'::<lambda_1>::operator()() [D:\Projects\CrashDemo\Source\CrashDemo\Private\TurretActor.cpp:38]
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: [Callstack] 0x00007ffaf0a3db02 UnrealEditor-CrashDemo.dll!TBaseFunctorDelegateInstance<void __cdecl(void),FDefaultDelegateUserPolicy,`ATurretActor::StartReload'::`2'::<lambda_1> >::ExecuteIfSafe() []
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: [Callstack] 0x00007ffb2e8f4c12 UnrealEditor-Engine.dll!FTimerUnifiedDelegate::Execute() []
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: [Callstack] 0x00007ffb2e8f7a90 UnrealEditor-Engine.dll!FTimerManager::Tick() []
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: [Callstack] 0x00007ffb2e7c9e01 UnrealEditor-Engine.dll!UWorld::Tick() []
+[2026.12.12-15.21.09:902][5182]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

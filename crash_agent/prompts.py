@@ -20,6 +20,7 @@ INVESTIGATOR_SYSTEM = """\
 - ARRAY_OOB: TArray 등 범위 초과
 - ASSERTION: 게임 코드가 직접 쓴 check/checkf/ensure 실패. 엔진 컨테이너의 범위 검사(Array.h RangeCheck 등) assert는 ARRAY_OOB로 분류합니다
 - INVALID_LIFECYCLE: 생성자, BeginPlay 이전, 파괴 이후 접근 (타이머·델리게이트 포함)
+- 증상이 null 접근이어도, null이 된 이유가 생명주기(생성자·CDO 생성 중이라 월드가 없음, 파괴된 객체를 캡처한 콜백 등)라면 INVALID_LIFECYCLE로 분류합니다. 호출자가 null을 넘기거나 검사를 빠뜨린 경우는 NULL_DEREF입니다
 - STACK_OVERFLOW: 무한 재귀
 - OTHER: 위에 해당하지 않음
 

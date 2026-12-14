@@ -5,7 +5,12 @@
     "log": "samples/01_quickslot_oob.log",
     "note": "퀵슬롯 4번 키를 누르면 크래시",
     "expected_category": "ARRAY_OOB",
-    "expected_locations": [["Source/CrashDemo/Private/CrashDemoCharacter.cpp", 52]],
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/CrashDemoCharacter.cpp",
+        52
+      ]
+    ],
     "synthetic": true
   },
   {
@@ -14,7 +19,12 @@
     "log": "samples/02_weapon_gc.log",
     "note": "게임 시작 후 1~2분 지나 총을 쏘면 크래시",
     "expected_category": "GC_DANGLING",
-    "expected_locations": [["Source/CrashDemo/Public/CrashDemoCharacter.h", 34]],
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Public/CrashDemoCharacter.h",
+        34
+      ]
+    ],
     "synthetic": true
   },
   {
@@ -23,7 +33,114 @@
     "log": "samples/03_client_gamemode_null.log",
     "note": "리슨 서버에 클라이언트로 접속하면 바로 크래시. 서버 쪽은 정상",
     "expected_category": "NULL_DEREF",
-    "expected_locations": [["Source/CrashDemo/Private/CrashDemoPlayerController.cpp", 11]],
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/CrashDemoPlayerController.cpp",
+        11
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S04",
+    "title": "충돌로 스폰에 실패한 전리품 액터(null)를 검사 없이 사용",
+    "log": "samples/04_loot_spawn_null.log",
+    "note": "벽 가까이 붙어 있는 터렛을 부수면 크래시. 넓은 곳에서는 정상",
+    "expected_category": "NULL_DEREF",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/LootDropComponent.cpp",
+        18
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S05",
+    "title": "Cast<> 실패 결과(null)를 검사 없이 사용",
+    "log": "samples/05_cast_fail_null.log",
+    "note": "굴러가는 통이 함정 구역에 닿으면 크래시. 캐릭터가 들어가면 정상",
+    "expected_category": "NULL_DEREF",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/DamageZone.cpp",
+        23
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S06",
+    "title": "게임 코드의 check(Health > 0) 실패",
+    "log": "samples/06_health_check.log",
+    "note": "터렛에 마지막 일격을 넣는 순간 크래시",
+    "expected_category": "ASSERTION",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/HealthComponent.cpp",
+        15
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S07",
+    "title": "생성자에서 GetWorld() 결과(null) 사용",
+    "log": "samples/07_constructor_getworld.log",
+    "note": "에디터 실행 시 모듈 로딩 중에 바로 크래시",
+    "expected_category": "INVALID_LIFECYCLE",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/TurretActor.cpp",
+        17
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S08",
+    "title": "파괴된 액터의 this를 캡처한 타이머 람다가 실행됨",
+    "log": "samples/08_timer_after_destroy.log",
+    "note": "재장전 중인 터렛을 부수고 1~2초 뒤 크래시",
+    "expected_category": "INVALID_LIFECYCLE",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/TurretActor.cpp",
+        36
+      ],
+      [
+        "Source/CrashDemo/Private/TurretActor.cpp",
+        38
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S09",
+    "title": "연계 퀘스트 A↔B가 서로 진행도를 갱신하는 무한 재귀",
+    "log": "samples/09_quest_recursion.log",
+    "note": "서로 연계된 퀘스트 두 개를 설정한 뒤 진행도를 올리면 크래시",
+    "expected_category": "STACK_OVERFLOW",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/QuestManager.cpp",
+        22
+      ]
+    ],
+    "synthetic": true
+  },
+  {
+    "id": "S10",
+    "title": "호출자가 null(AI의 PlayerState)을 넘김. 원인이 콜스택 최상단이 아님",
+    "log": "samples/10_ai_killer_playerstate.log",
+    "note": "AI 동료 봇이 터렛을 부수면 크래시. 플레이어가 부수면 정상",
+    "expected_category": "NULL_DEREF",
+    "expected_locations": [
+      [
+        "Source/CrashDemo/Private/TurretActor.cpp",
+        45
+      ]
+    ],
     "synthetic": true
   }
 ]

@@ -1,0 +1,39 @@
+[2026.12.12-16.45.30:011][6020]LogTemp: Quest progress Q_FindRelic -> 1
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: === Critical error: ===
+[2026.12.12-16.45.30:240][6020]LogWindows: Error:
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: Fatal error!
+[2026.12.12-16.45.30:240][6020]LogWindows: Error:
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: Unhandled Exception: EXCEPTION_STACK_OVERFLOW
+[2026.12.12-16.45.30:240][6020]LogWindows: Error:
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b0d1 UnrealEditor-CrashDemo.dll!TMap<FName,int,FDefaultSetAllocator,TDefaultMapHashableKeyFuncs<FName,int,0> >::Add() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b211 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:14]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b3c4 UnrealEditor-CrashDemo.dll!UQuestManager::HandleQuestProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:22]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b5e7 UnrealEditor-CrashDemo.dll!TMulticastDelegate<void __cdecl(FName,int),FDefaultDelegateUserPolicy>::Broadcast() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b240 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:15]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b0d1 UnrealEditor-CrashDemo.dll!TMap<FName,int,FDefaultSetAllocator,TDefaultMapHashableKeyFuncs<FName,int,0> >::Add() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b211 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:14]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b3c4 UnrealEditor-CrashDemo.dll!UQuestManager::HandleQuestProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:22]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b5e7 UnrealEditor-CrashDemo.dll!TMulticastDelegate<void __cdecl(FName,int),FDefaultDelegateUserPolicy>::Broadcast() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b240 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:15]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b0d1 UnrealEditor-CrashDemo.dll!TMap<FName,int,FDefaultSetAllocator,TDefaultMapHashableKeyFuncs<FName,int,0> >::Add() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b211 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:14]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b3c4 UnrealEditor-CrashDemo.dll!UQuestManager::HandleQuestProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:22]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b5e7 UnrealEditor-CrashDemo.dll!TMulticastDelegate<void __cdecl(FName,int),FDefaultDelegateUserPolicy>::Broadcast() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b240 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:15]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b0d1 UnrealEditor-CrashDemo.dll!TMap<FName,int,FDefaultSetAllocator,TDefaultMapHashableKeyFuncs<FName,int,0> >::Add() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b211 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:14]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b3c4 UnrealEditor-CrashDemo.dll!UQuestManager::HandleQuestProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:22]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b5e7 UnrealEditor-CrashDemo.dll!TMulticastDelegate<void __cdecl(FName,int),FDefaultDelegateUserPolicy>::Broadcast() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b240 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:15]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b0d1 UnrealEditor-CrashDemo.dll!TMap<FName,int,FDefaultSetAllocator,TDefaultMapHashableKeyFuncs<FName,int,0> >::Add() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b211 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:14]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b3c4 UnrealEditor-CrashDemo.dll!UQuestManager::HandleQuestProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:22]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b5e7 UnrealEditor-CrashDemo.dll!TMulticastDelegate<void __cdecl(FName,int),FDefaultDelegateUserPolicy>::Broadcast() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b240 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:15]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b0d1 UnrealEditor-CrashDemo.dll!TMap<FName,int,FDefaultSetAllocator,TDefaultMapHashableKeyFuncs<FName,int,0> >::Add() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b211 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:14]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b3c4 UnrealEditor-CrashDemo.dll!UQuestManager::HandleQuestProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:22]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b5e7 UnrealEditor-CrashDemo.dll!TMulticastDelegate<void __cdecl(FName,int),FDefaultDelegateUserPolicy>::Broadcast() []
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffaf0a4b240 UnrealEditor-CrashDemo.dll!UQuestManager::SetObjectiveProgress() [D:\Projects\CrashDemo\Source\CrashDemo\Private\QuestManager.cpp:15]
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] (frames repeated 3,204 more times)
+[2026.12.12-16.45.30:240][6020]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

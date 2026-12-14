@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -238,10 +239,25 @@ class GeminiProvider(Provider):
                 return gemini_client().models.generate_content(**kw)
             except errors.APIError as e:
                 last = e
+                if "PerDay" in str(e):
+                    # 일일 한도는 기다려도 풀리지 않는다. 재시도로 시간 한도만 쓰지 말고 바로 멈춘다 (F11).
+                    raise LLMError("Gemini 무료 등급 일일 요청 한도를 모두 썼어요. 한도가 초기화된 뒤 '이어서 실행'하세요.") from e
                 if getattr(e, "code", None) not in _RETRYABLE or attempt == 3:
                     break
-                time.sleep(min(30, 4 * 2 ** attempt))
+                time.sleep(cls._retry_wait(e, attempt))
         raise LLMError(f"Gemini {getattr(last, 'code', '')}: {last}")
+
+    @staticmethod
+    def _retry_wait(e, attempt: int) -> float:
+        """서버가 429 응답에 retryDelay(예: '36s')를 주면 그만큼 기다린다. 없으면 지수 백오프.
+
+        무료 등급 분당 한도는 30~50초 뒤에 풀리는데, 고정 백오프(4·8·16초)는 그 전에 재시도를
+        다 써 버려 실행이 중단됐다 (eval/failure_log.md F10).
+        """
+        m = re.search(r"retryDelay['\"]?\s*:\s*['\"](\d+(?:\.\d+)?)s", str(e))
+        if m:
+            return min(60.0, float(m.group(1)) + 1)
+        return min(30.0, 4 * 2 ** attempt)
 
     @staticmethod
     def _usage(resp) -> tuple[int, int]:
