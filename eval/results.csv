@@ -1,0 +1,7 @@
+config,scenario,run_id,status,stop_reason,seconds,cost,tool_calls,tokens_in,tokens_out,completed,category_ok,location_ok,hallucinated,format_ok,category,verdict
+base,S01,de3dd098ffeb,awaiting_approval,,11.4,0.0,8,30596,923,True,True,True,False,True,ARRAY_OOB,pass
+base,S02,4ddc51847877,awaiting_approval,,22.6,0.0,9,33694,1059,True,True,True,False,True,GC_DANGLING,pass
+base,S03,a91113ef7e9d,awaiting_approval,,39.9,0.0,5,17537,717,True,True,True,False,True,NULL_DEREF,pass
+haiku,S01,e3fc4e8f6986,awaiting_approval,,28.3,0.0057,8,6929,4856,True,True,True,False,True,ARRAY_OOB,pass
+haiku,S02,c9e47bf40192,awaiting_approval,,31.5,0.0065,8,6979,6460,True,True,True,False,True,GC_DANGLING,pass
+haiku,S03,ae4d7d4ccc3f,awaiting_approval,,25.2,0.005,5,5979,5033,True,True,True,False,True,NULL_DEREF,pass

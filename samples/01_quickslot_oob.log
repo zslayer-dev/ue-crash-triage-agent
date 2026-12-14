@@ -1,0 +1,16 @@
+[2026.12.10-14.22.31:118][412]LogTemp: Use item Potion_Small
+[2026.12.10-14.22.33:540][487]LogWindows: Error: appError called: Assertion failed: (Index >= 0) & (Index < ArrayNum) [File:D:\UE_5.5\Engine\Source\Runtime\Core\Public\Containers\Array.h] [Line: 771]
+Array index out of bounds: 4 into an array of size 4
+[2026.12.10-14.22.33:540][487]LogWindows: Error: === Critical error: ===
+[2026.12.10-14.22.33:540][487]LogWindows: Error:
+[2026.12.10-14.22.33:540][487]LogWindows: Error: Assertion failed: (Index >= 0) & (Index < ArrayNum) [File:D:\UE_5.5\Engine\Source\Runtime\Core\Public\Containers\Array.h] [Line: 771]
+[2026.12.10-14.22.33:540][487]LogWindows: Error: Array index out of bounds: 4 into an array of size 4
+[2026.12.10-14.22.33:540][487]LogWindows: Error:
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffb3c1a4f12 UnrealEditor-Core.dll!FDebug::CheckVerifyFailedImpl2() []
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffaf0a21c3d UnrealEditor-CrashDemo.dll!TArray<FInventoryItem,TSizedDefaultAllocator<32> >::RangeCheck() [D:\UE_5.5\Engine\Source\Runtime\Core\Public\Containers\Array.h:771]
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffaf0a21d02 UnrealEditor-CrashDemo.dll!UInventoryComponent::GetItem() [D:\Projects\CrashDemo\Source\CrashDemo\Private\InventoryComponent.cpp:12]
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffaf0a1f8a7 UnrealEditor-CrashDemo.dll!ACrashDemoCharacter::UseQuickSlot() [D:\Projects\CrashDemo\Source\CrashDemo\Private\CrashDemoCharacter.cpp:52]
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffb2e88a1b4 UnrealEditor-Engine.dll!UInputComponent::... []
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffb2e7c9e01 UnrealEditor-Engine.dll!APlayerController::ProcessPlayerInput() []
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffb2e7c4a33 UnrealEditor-Engine.dll!APlayerController::TickActor() []
+[2026.12.10-14.22.33:540][487]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

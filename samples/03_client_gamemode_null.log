@@ -1,0 +1,14 @@
+[2026.12.12-20.41.03:220][  0]LogNet: Browse: 127.0.0.1:7777/Game/Maps/Arena
+[2026.12.12-20.41.04:118][ 31]LogNet: Welcomed by server (Level: /Game/Maps/Arena, Game: /Script/CrashDemo.CrashDemoGameMode)
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: === Critical error: ===
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error:
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: Fatal error!
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error:
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0x00000000000002b8
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error:
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: [Callstack] 0x00007ffaf0a30a55 UnrealEditor-CrashDemo.dll!TArray<TObjectPtr<APlayerController>,TSizedDefaultAllocator<32> >::AddUnique() [D:\UE_5.5\Engine\Source\Runtime\Core\Public\Containers\Array.h:2412]
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: [Callstack] 0x00007ffaf0a30b10 UnrealEditor-CrashDemo.dll!ACrashDemoGameMode::RegisterPlayer() [D:\Projects\CrashDemo\Source\CrashDemo\Private\CrashDemoGameMode.cpp:6]
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: [Callstack] 0x00007ffaf0a2f3c8 UnrealEditor-CrashDemo.dll!ACrashDemoPlayerController::BeginPlay() [D:\Projects\CrashDemo\Source\CrashDemo\Private\CrashDemoPlayerController.cpp:11]
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: [Callstack] 0x00007ffb2e6d1f20 UnrealEditor-Engine.dll!AActor::DispatchBeginPlay() []
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: [Callstack] 0x00007ffb2e9a0c71 UnrealEditor-Engine.dll!AWorldSettings::NotifyBeginPlay() []
+[2026.12.12-20.41.04:402][ 40]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

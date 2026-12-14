@@ -1,0 +1,29 @@
+[
+  {
+    "id": "S01",
+    "title": "퀵슬롯 번호(1부터)를 배열 인덱스(0부터)로 사용",
+    "log": "samples/01_quickslot_oob.log",
+    "note": "퀵슬롯 4번 키를 누르면 크래시",
+    "expected_category": "ARRAY_OOB",
+    "expected_locations": [["Source/CrashDemo/Private/CrashDemoCharacter.cpp", 52]],
+    "synthetic": true
+  },
+  {
+    "id": "S02",
+    "title": "UPROPERTY 없는 무기 포인터가 GC된 뒤 발사",
+    "log": "samples/02_weapon_gc.log",
+    "note": "게임 시작 후 1~2분 지나 총을 쏘면 크래시",
+    "expected_category": "GC_DANGLING",
+    "expected_locations": [["Source/CrashDemo/Public/CrashDemoCharacter.h", 34]],
+    "synthetic": true
+  },
+  {
+    "id": "S03",
+    "title": "클라이언트에서 GetAuthGameMode() 결과(null)를 검사 없이 사용",
+    "log": "samples/03_client_gamemode_null.log",
+    "note": "리슨 서버에 클라이언트로 접속하면 바로 크래시. 서버 쪽은 정상",
+    "expected_category": "NULL_DEREF",
+    "expected_locations": [["Source/CrashDemo/Private/CrashDemoPlayerController.cpp", 11]],
+    "synthetic": true
+  }
+]

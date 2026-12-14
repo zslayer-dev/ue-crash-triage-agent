@@ -1,0 +1,13 @@
+[2026.12.11-09.05.12:002][  0]LogInit: Display: Starting Game.
+[2026.12.11-09.07.48:731][9120]LogGarbage: Collecting garbage (purging 3412 objects)
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: === Critical error: ===
+[2026.12.11-09.07.49:015][9134]LogWindows: Error:
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: Fatal error!
+[2026.12.11-09.07.49:015][9134]LogWindows: Error:
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0xffffffffffffffff
+[2026.12.11-09.07.49:015][9134]LogWindows: Error:
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: [Callstack] 0x00007ffaf0a2a011 UnrealEditor-CrashDemo.dll!UWeaponBase::Fire() [D:\Projects\CrashDemo\Source\CrashDemo\Private\WeaponBase.cpp:16]
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: [Callstack] 0x00007ffaf0a1f640 UnrealEditor-CrashDemo.dll!ACrashDemoCharacter::Fire() [D:\Projects\CrashDemo\Source\CrashDemo\Private\CrashDemoCharacter.cpp:45]
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: [Callstack] 0x00007ffb2e88a1b4 UnrealEditor-Engine.dll!UInputComponent::... []
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: [Callstack] 0x00007ffb2e7c9e01 UnrealEditor-Engine.dll!APlayerController::ProcessPlayerInput() []
+[2026.12.11-09.07.49:015][9134]LogWindows: Error: [Callstack] 0x00007ffb3d0f11a2 kernel32.dll!UnknownFunction []

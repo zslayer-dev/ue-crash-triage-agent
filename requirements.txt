@@ -1,0 +1,6 @@
+anthropic>=2.20
+google-genai>=3.9
+streamlit>=1.40
+requests>=2.31
+pandas>=2.0
+python-dotenv>=1.0
