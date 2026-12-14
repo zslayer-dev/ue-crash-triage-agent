@@ -91,8 +91,21 @@ def page_new() -> None:
 
     samples = {p.name: p for p in sorted(SAMPLES_DIR.glob("*.log"))}
     choice = st.selectbox("샘플 크래시", ["(직접 붙여넣기)"] + list(samples))
-    default = samples[choice].read_text(encoding="utf-8") if choice in samples else ""
-    log_text = st.text_area("크래시 로그", value=default, height=300)
+    uploaded = st.file_uploader(
+        "또는 크래시 파일 업로드 (.log / .txt / CrashContext.runtime-xml)",
+        type=["log", "txt", "xml"],
+    )
+    if uploaded is not None:
+        raw = uploaded.getvalue()
+        if len(raw) > MAX_LOG_BYTES:
+            st.error("업로드한 파일이 200KB를 넘어요. 크래시 부분만 잘라서 올려 주세요.")
+            default = ""
+        else:
+            default = raw.decode("utf-8", errors="replace")
+            st.caption(f"업로드됨: `{uploaded.name}` ({len(raw):,} bytes)")
+    else:
+        default = samples[choice].read_text(encoding="utf-8") if choice in samples else ""
+    log_text = st.text_area("크래시 로그 / CrashContext.runtime-xml", value=default, height=300)
     note = st.text_input("재현 메모 (선택)")
 
     with st.expander("실행 설정"):

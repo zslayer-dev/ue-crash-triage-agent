@@ -103,6 +103,64 @@ class LogParserTests(unittest.TestCase):
         self.assertEqual(parsed_fatal["assertion"]["line"], 873)
         self.assertIn("Device hung", parsed_fatal["assertion"]["expr"])
 
+    def test_crash_context_runtime_xml_and_thread_fallback_and_xxe_block(self):
+        xml_sample = """<?xml version="1.0" encoding="UTF-8"?>
+<FGenericCrashContext>
+  <RuntimeProperties>
+    <CrashType>Crash</CrashType>
+    <IsAssert>false</IsAssert>
+    <IsEnsure>false</IsEnsure>
+    <ErrorMessage>Unhandled Exception: EXCEPTION_ACCESS_VIOLATION reading address 0xffffffffffffffff</ErrorMessage>
+    <GameName>UE-CrashDemo</GameName>
+    <EngineVersion>5.5.1-37670630</EngineVersion>
+    <PlatformName>WindowsEditor</PlatformName>
+    <BuildConfiguration>Development</BuildConfiguration>
+    <CallStack>UnrealEditor_CoreUObject!UObject::ProcessEvent()
+UnrealEditor_CrashDemo!UWeaponBase::Fire() [C:\\Users\\alice\\Proj\\Source\\CrashDemo\\Private\\WeaponBase.cpp:16]
+UnrealEditor_CrashDemo!ACrashDemoCharacter::Fire() [C:\\Users\\alice\\Proj\\Source\\CrashDemo\\Private\\CrashDemoCharacter.cpp:45]
+UnrealEditor_Engine!APlayerController::ProcessPlayerInput()
+kernel32</CallStack>
+  </RuntimeProperties>
+</FGenericCrashContext>"""
+        parsed = log_parser.parse_crash_log(xml_sample)
+        self.assertEqual(parsed["exception"], "EXCEPTION_ACCESS_VIOLATION")
+        self.assertEqual(parsed["address"], "0xffffffffffffffff")
+        self.assertEqual(parsed["first_game_frame"], 1)
+        self.assertEqual(parsed["frames"][0]["is_engine"], True)
+        self.assertEqual(parsed["frames"][1]["file"], "Source/CrashDemo/Private/WeaponBase.cpp")
+        self.assertEqual(parsed["frames"][1]["line"], 16)
+        self.assertEqual(parsed["frames"][-1]["module"], "kernel32")
+        self.assertTrue(parsed["frames"][-1]["is_engine"])
+        self.assertEqual(parsed["context"]["game_name"], "UE-CrashDemo")
+        self.assertEqual(parsed["context"]["platform"], "WindowsEditor")
+
+        # DB 저장 전 마스킹을 거쳐도 XML이 깨지지 않고 파싱돼야 한다
+        masked_xml = log_parser.mask_user_paths(xml_sample)
+        self.assertNotIn("alice", masked_xml)
+        self.assertEqual(log_parser.parse_crash_log(masked_xml)["first_game_frame"], 1)
+
+        thread_fallback_xml = """<FGenericCrashContext>
+  <RuntimeProperties>
+    <IsEnsure>true</IsEnsure>
+    <ErrorMessage>Ensure condition failed: Weapon != nullptr [File:D:\\Proj\\Source\\CrashDemo\\Private\\WeaponBase.cpp] [Line: 16]</ErrorMessage>
+    <CallStack></CallStack>
+    <Threads>
+      <Thread><IsCrashed>false</IsCrashed><ThreadName>RenderThread</ThreadName><CallStack>UnrealEditor_RenderCore!Tick()</CallStack></Thread>
+      <Thread><IsCrashed>true</IsCrashed><ThreadName>GameThread</ThreadName><CallStack>UnrealEditor_CrashDemo!UWeaponBase::Fire() [D:\\Proj\\Source\\CrashDemo\\Private\\WeaponBase.cpp:16]</CallStack></Thread>
+    </Threads>
+  </RuntimeProperties>
+</FGenericCrashContext>"""
+        parsed_th = log_parser.parse_crash_log(thread_fallback_xml)
+        self.assertEqual(parsed_th["exception"], "ASSERTION")
+        self.assertEqual(parsed_th["first_game_frame"], 0)
+        self.assertEqual(parsed_th["context"]["thread_name"], "GameThread")
+
+        xxe_xml = """<?xml version="1.0"?>
+<!DOCTYPE foo [ <!ENTITY xxe "boom"> ]>
+<FGenericCrashContext><RuntimeProperties><CallStack>UnrealEditor_CrashDemo!Foo()</CallStack></RuntimeProperties></FGenericCrashContext>"""
+        parsed_xxe = log_parser.parse_crash_log(xxe_xml)
+        self.assertEqual(parsed_xxe["frames"], [])
+
 
 class DbAndAgentTests(unittest.TestCase):
     def setUp(self):
@@ -229,6 +287,7 @@ class DbAndAgentTests(unittest.TestCase):
         self.assertNotIn("web_search", fake.seen_systems[0])
         self.assertIn("web_search", prompts.investigator_system(True))
         self.assertIn(prompts.CATEGORY_RULES, prompts.REVIEWER_SYSTEM)
+        self.assertIn("소유하는 포인터 선언", prompts.INVESTIGATOR_SYSTEM)
 
 
 class LlmAndEvalTests(unittest.TestCase):
@@ -298,6 +357,26 @@ class LlmAndEvalTests(unittest.TestCase):
         self.assertNotIn("필드 형식 오염", fail_line)
         self.assertNotIn("분류 오답", fail_line)
         self.assertNotIn("위치 누락", fail_line)
+
+    def test_eval_summarize_multi_trial_consistency_and_ranges(self):
+        base = {
+            "config": "base", "scenario": "S01", "status": "awaiting_approval", "stop_reason": "",
+            "cost": 0.0, "tokens_in": 100, "tokens_out": 50,
+            "completed": True, "has_report": True, "location_ok": True,
+            "hallucinated": False, "format_ok": True, "verdict": "pass",
+        }
+        rows = [
+            {**base, "trial": 1, "run_id": "r1", "seconds": 10.0, "tool_calls": 4, "category_ok": True, "category": "ARRAY_OOB"},
+            {**base, "trial": 2, "run_id": "r2", "seconds": 14.0, "tool_calls": 5, "category_ok": False, "category": "ASSERTION"},
+            {**base, "trial": 3, "run_id": "r3", "seconds": 12.0, "tool_calls": 4, "category_ok": True, "category": "ARRAY_OOB"},
+        ]
+        md = run_eval.summarize(rows)
+        self.assertIn("× 3회", md)
+        self.assertIn("전회 통과율", md)
+        self.assertIn("12.0 (10.0~14.0)", md)
+        self.assertIn("## 반복 실행 편차 (시나리오별)", md)
+        self.assertIn("ARRAY_OOB:2, ASSERTION:1", md)
+        self.assertIn("| r2 | base | S01 (#2) |", md)
 
 
 if __name__ == "__main__":

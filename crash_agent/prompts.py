@@ -3,7 +3,7 @@
 CATEGORY_RULES = """\
 ## 원인 분류
 - NULL_DEREF: null 포인터 접근 (주소가 0x0 근처)
-- GC_DANGLING: GC에 수거된 UObject 접근 (UPROPERTY 없는 UObject* 멤버, 약참조 미검사)
+- GC_DANGLING: GC에 수거된 UObject 접근 (UPROPERTY 없는 UObject* 멤버, 약참조 미검사. 주소가 0x0 근처가 아닌 0xffff... 등 비정상·해제 주소이면 NULL_DEREF가 아니라 GC_DANGLING 가능성을 우선 의심하고 호출자 헤더의 소유 포인터 선언을 확인합니다)
 - ARRAY_OOB: TArray 등 범위 초과
 - ASSERTION: 게임 코드가 직접 쓴 check/checkf/ensure 실패. 엔진 컨테이너의 범위 검사(Array.h RangeCheck 등) assert는 ARRAY_OOB로 분류합니다
 - INVALID_LIFECYCLE: 생성자, BeginPlay 이전, 파괴 이후 접근 (타이머·델리게이트 포함)
@@ -20,6 +20,7 @@ INVESTIGATOR_SYSTEM = f"""\
 1. 콜스택에서 원인에 가장 가까운 게임 코드 프레임을 고릅니다. 맨 위 프레임이 엔진 코드면 처음 나오는 게임 프레임부터 봅니다.
 2. read_source로 그 프레임의 코드를 읽습니다. 크래시 줄만 보지 말고, 문제의 값이 어디서 왔는지 따라갑니다.
    - 포인터 멤버라면 헤더에서 선언을 확인합니다 (UPROPERTY 여부, TWeakObjectPtr 여부).
+   - 예외 주소가 0이 아닌 해제·쓰레기 주소(예: 0xffff...)라면, 크래시 함수 내부 멤버뿐 아니라 호출자 쪽에서 `this`를 소유하는 포인터 선언(UPROPERTY 여부)도 함께 확인합니다.
    - 잘못된 값이 인자로 들어왔다면 search_code로 호출자를 찾아 읽습니다.
 3. 원인 가설을 세우고, 가설과 맞지 않는 증거가 없는지 확인합니다.
    엔진 API 동작이 확실하지 않을 때만 web_search로 공식 문서를 찾습니다.

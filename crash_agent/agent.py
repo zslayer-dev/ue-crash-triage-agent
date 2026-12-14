@@ -89,7 +89,7 @@ def _start(run_id: str, r: dict, provider: llm.Provider, emit: EventFn) -> None:
     db.add_metrics(run_id, ms=ms)
     if not parsed["frames"]:
         db.update_run(run_id, status="failed", parsed_json=json.dumps(parsed),
-                      stop_reason="콜스택을 찾지 못했어요. 크래시 부분([Callstack] 줄)이 포함된 로그를 넣어 주세요.")
+                      stop_reason="콜스택을 찾지 못했어요. 크래시 부분([Callstack] 줄) 또는 CrashContext.runtime-xml을 넣어 주세요.")
         emit("❌ 콜스택이 없는 로그예요.")
         return
     db.save_messages(run_id, provider.start(prompts.initial_user_message(parsed, r["note"] or "")))

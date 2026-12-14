@@ -65,16 +65,16 @@ def grade(run: dict, scenario: dict) -> dict:
     }
 
 
-def run_one(name: str, cfg: AppConfig, scenario: dict) -> dict:
+def run_one(name: str, cfg: AppConfig, scenario: dict, trial: int = 1) -> dict:
     log_text = (ROOT / scenario["log"]).read_text(encoding="utf-8")
     run_id = db.create_run(log_text, scenario.get("note", ""), cfg.label(), agent.config_json(cfg),
                            scenario_id=scenario["id"])
     t0 = time.perf_counter()
-    agent.run(run_id, cfg, on_event=lambda m: print(f"  [{scenario['id']}] {m}"))
+    agent.run(run_id, cfg, on_event=lambda m: print(f"  [{scenario['id']}#{trial}] {m}"))
     wall = time.perf_counter() - t0
     run = db.get_run(run_id)
     g = grade(run, scenario)
-    return {"config": name, "scenario": scenario["id"], "run_id": run_id, "status": run["status"],
+    return {"config": name, "scenario": scenario["id"], "trial": trial, "run_id": run_id, "status": run["status"],
             "stop_reason": run["stop_reason"] or "", "seconds": round(wall, 1),
             "cost": round(run["total_cost"], 4), "tool_calls": run["tool_calls"],
             "tokens_in": run["total_tokens_in"], "tokens_out": run["total_tokens_out"], **g}
@@ -82,8 +82,13 @@ def run_one(name: str, cfg: AppConfig, scenario: dict) -> dict:
 
 def summarize(rows: list[dict]) -> str:
     by_cfg: dict[str, list[dict]] = {}
+    by_cfg_sc: dict[tuple[str, str], list[dict]] = {}
     for r in rows:
         by_cfg.setdefault(r["config"], []).append(r)
+        by_cfg_sc.setdefault((r["config"], r["scenario"]), []).append(r)
+
+    max_trials = max((len(v) for v in by_cfg_sc.values()), default=1)
+    multi = max_trials > 1
 
     def pct(xs, key):
         return f"{100 * sum(1 for x in xs if x[key]) / len(xs):.0f}%"
@@ -94,15 +99,63 @@ def summarize(rows: list[dict]) -> str:
             return "-"
         return f"{100 * sum(1 for x in submitted if x['format_ok']) / len(submitted):.0f}%"
 
-    out = [f"# 평가 결과\n\n_{time.strftime('%Y-%m-%d %H:%M')} · 시나리오 {len({r['scenario'] for r in rows})}개_\n",
-           "## 세팅별 비교\n",
-           "| 세팅 | 실행 수 | 완료율 | 분류 정확도 | 위치 정확도 | 환각률 | 형식 정상률 | 평균 시간(초) | 평균 비용($) | 평균 도구 호출 |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+    def consistency_pct(cfg_name: str) -> str:
+        groups = [v for (c, _s), v in by_cfg_sc.items() if c == cfg_name]
+        all_ok = sum(
+            1 for g in groups
+            if all(x["completed"] and x["category_ok"] and x["location_ok"] and not x["hallucinated"] for x in g)
+        )
+        return f"{100 * all_ok / len(groups):.0f}%" if groups else "-"
+
+    header_trials = f" × {max_trials}회" if multi else ""
+    out = [f"# 평가 결과\n\n_{time.strftime('%Y-%m-%d %H:%M')} · 시나리오 {len({r['scenario'] for r in rows})}개{header_trials}_\n",
+           "## 세팅별 비교\n"]
+    if multi:
+        out += [
+            "| 세팅 | 실행 수 | 완료율 | 분류 정확도 | 위치 정확도 | 환각률 | 형식 정상률 | 전회 통과율 | 시간 평균(범위, 초) | 평균 비용($) | 평균 도구 호출 |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+    else:
+        out += [
+            "| 세팅 | 실행 수 | 완료율 | 분류 정확도 | 위치 정확도 | 환각률 | 형식 정상률 | 평균 시간(초) | 평균 비용($) | 평균 도구 호출 |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
     for name, xs in by_cfg.items():
         n = len(xs)
-        out.append(f"| {name} | {n} | {pct(xs, 'completed')} | {pct(xs, 'category_ok')} | {pct(xs, 'location_ok')} | "
-                   f"{pct(xs, 'hallucinated')} | {format_pct(xs)} | {sum(x['seconds'] for x in xs) / n:.1f} | "
-                   f"{sum(x['cost'] for x in xs) / n:.4f} | {sum(x['tool_calls'] for x in xs) / n:.1f} |")
+        avg_s = sum(x["seconds"] for x in xs) / n
+        if multi:
+            lo_s, hi_s = min(x["seconds"] for x in xs), max(x["seconds"] for x in xs)
+            out.append(
+                f"| {name} | {n} | {pct(xs, 'completed')} | {pct(xs, 'category_ok')} | {pct(xs, 'location_ok')} | "
+                f"{pct(xs, 'hallucinated')} | {format_pct(xs)} | {consistency_pct(name)} | "
+                f"{avg_s:.1f} ({lo_s:.1f}~{hi_s:.1f}) | {sum(x['cost'] for x in xs) / n:.4f} | "
+                f"{sum(x['tool_calls'] for x in xs) / n:.1f} |"
+            )
+        else:
+            out.append(
+                f"| {name} | {n} | {pct(xs, 'completed')} | {pct(xs, 'category_ok')} | {pct(xs, 'location_ok')} | "
+                f"{pct(xs, 'hallucinated')} | {format_pct(xs)} | {avg_s:.1f} | "
+                f"{sum(x['cost'] for x in xs) / n:.4f} | {sum(x['tool_calls'] for x in xs) / n:.1f} |"
+            )
+
+    if multi:
+        out += [
+            "\n## 반복 실행 편차 (시나리오별)\n",
+            "| 세팅 | 시나리오 | 시도 | 완료 | 분류 정답 | 위치 정답 | 시간(초, min~max) | 도구 호출(min~max) | 분류 분포 |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for (cfg_name, sc_id), g in by_cfg_sc.items():
+            n = len(g)
+            cats: dict[str, int] = {}
+            for x in g:
+                cats[x["category"]] = cats.get(x["category"], 0) + 1
+            dist = ", ".join(f"{k}:{v}" for k, v in sorted(cats.items()))
+            out.append(
+                f"| {cfg_name} | {sc_id} | {n} | {sum(1 for x in g if x['completed'])}/{n} | "
+                f"{sum(1 for x in g if x['category_ok'])}/{n} | {sum(1 for x in g if x['location_ok'])}/{n} | "
+                f"{min(x['seconds'] for x in g):.1f}~{max(x['seconds'] for x in g):.1f} | "
+                f"{min(x['tool_calls'] for x in g)}~{max(x['tool_calls'] for x in g)} | {dist} |"
+            )
 
     fails = [r for r in rows
              if not (r["completed"] and r["category_ok"] and r["location_ok"] and r["format_ok"] is True)
@@ -123,7 +176,8 @@ def summarize(rows: list[dict]) -> str:
                 problems.append("환각 근거")
             if r["format_ok"] is False:
                 problems.append("필드 형식 오염")
-        out.append(f"| {r['run_id']} | {r['config']} | {r['scenario']} | {r['status']} | {r['category']} | "
+        sc_label = f"{r['scenario']} (#{r.get('trial', 1)})" if multi else r["scenario"]
+        out.append(f"| {r['run_id']} | {r['config']} | {sc_label} | {r['status']} | {r['category']} | "
                    f"{', '.join(problems)} | | |")
     if not fails:
         out.append("| - | - | - | - | - | 없음 | | |")
@@ -134,7 +188,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--configs", nargs="+", default=["base"], choices=list(PRESETS))
     ap.add_argument("--scenarios", nargs="*")
+    ap.add_argument("--runs", type=int, default=1, help="시나리오당 반복 실행 횟수 (기본 1)")
     args = ap.parse_args()
+    if args.runs < 1:
+        ap.error("--runs는 1 이상이어야 합니다.")
 
     scenarios = json.loads((EVAL_DIR / "scenarios.json").read_text(encoding="utf-8"))
     if args.scenarios:
@@ -144,8 +201,10 @@ def main() -> None:
     for name in args.configs:
         cfg = replace(PRESETS[name])
         for sc in scenarios:
-            print(f"▶ {name} / {sc['id']} {sc['title']}")
-            rows.append(run_one(name, cfg, sc))
+            for trial in range(1, args.runs + 1):
+                suffix = f" (시도 {trial}/{args.runs})" if args.runs > 1 else ""
+                print(f"▶ {name} / {sc['id']} {sc['title']}{suffix}")
+                rows.append(run_one(name, cfg, sc, trial=trial))
 
     with open(EVAL_DIR / "results.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
