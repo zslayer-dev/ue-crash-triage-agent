@@ -3,7 +3,7 @@
 언리얼 엔진 크래시 로그를 받아 원인을 조사하고, 근거가 담긴 진단 리포트를 사람이 승인하면 GitHub 이슈로 등록하는 에이전틱 워크플로 서비스입니다.
 
 - 기획 문서: [PRD.md](PRD.md)
-- 배포 URL: _(배포 후 기입)_
+- 배포 URL: https://ue-crash-triage-agent-a65uicna4uuhg3twh8bzik.streamlit.app/ (Gemini 무료 키로 동작, 하루 실행 20회 제한, 이슈 등록은 드라이런)
 
 ## 동작 개요
 
